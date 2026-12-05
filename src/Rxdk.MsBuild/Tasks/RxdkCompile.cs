@@ -44,6 +44,12 @@ namespace Rxdk.MsBuild.Tasks
         // memcpy and the like expand inline. Unset = false, the freestanding build as before.
         public virtual bool Builtins { get; set; }
 
+        // C++ exceptions, as manifest "exceptions": Enabled (the props default) passes -fexceptions,
+        // Disabled -fno-exceptions. The .targets clear it for C sources, so C gets neither, as with
+        // Rxdk.Engine.Build.XboxBuild. Visual Studio's own value names are accepted too, so a
+        // .vcxproj carried over from MSVC keeps meaning what it said.
+        public virtual string ExceptionHandling { get; set; }
+
         public virtual string CLanguageStandard { get; set; }
         public virtual string CppLanguageStandard { get; set; }
         public virtual string[] PreprocessorDefinitions { get; set; }
@@ -110,6 +116,13 @@ namespace Rxdk.MsBuild.Tasks
         {
             {"TurnOffAllWarnings", "-w"}, {"EnableDefaultWarnings", ""},
             {"EnableAllWarnings", "-Wall"}, {"EnableExtraWarnings", "-Wall -Wextra"},
+        };
+
+        private static readonly Dictionary<string, string> ExceptionHandlingMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            {"Enabled", "-fexceptions"}, {"Disabled", "-fno-exceptions"},
+            {"Sync", "-fexceptions"}, {"Async", "-fexceptions"}, {"SyncCThrow", "-fexceptions"},
+            {"true", "-fexceptions"}, {"false", "-fno-exceptions"},
         };
 
         private static readonly Dictionary<string, string> CLanguageStandardMap = new Dictionary<string, string>
@@ -225,6 +238,7 @@ namespace Rxdk.MsBuild.Tasks
             Flag(a, FunctionLevelLinking, "-ffunction-sections");
             Flag(a, DataLevelLinking, "-fdata-sections");
             FlagRev(a, _rttiSet, _rtti, "-frtti", "-fno-rtti");
+            Mapped(a, ExceptionHandlingMap, ExceptionHandling);
             Mapped(a, CLanguageStandardMap, CLanguageStandard);
             Mapped(a, CppLanguageStandardMap, CppLanguageStandard);
             OptList(a, "-D ", PreprocessorDefinitions);

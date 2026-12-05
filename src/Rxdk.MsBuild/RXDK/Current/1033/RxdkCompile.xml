@@ -129,6 +129,13 @@
                   Switch="frtti"
                   ReverseSwitch="fno-rtti"
                   Category="Code Generation" />
+    <EnumProperty Name="ExceptionHandling"
+                  DisplayName="Enable C++ Exceptions"
+                  Description="C++ exception support for C++ sources. On by default: the RXDK C++ runtime supports real exceptions on the console. Turn it off for a title that never throws, to drop the exception tables.     (fexceptions, fno-exceptions)"
+                  Category="Code Generation">
+        <EnumValue Name="Enabled" DisplayName="Yes (-fexceptions)" />
+        <EnumValue Name="Disabled" DisplayName="No (-fno-exceptions)" />
+    </EnumProperty>
     <BoolProperty Name="Builtins"
                   DisplayName="C Library Functions as Builtins"
                   Description="Lets the compiler expand sqrtf, fabsf, memcpy, memset and other C library calls inline (a hosted build: main must return int). Off by default: freestanding, as titles have always been built.     (No: ffreestanding, fno-builtin)"

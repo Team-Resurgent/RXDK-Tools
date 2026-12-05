@@ -76,12 +76,14 @@ public sealed class VcxprojExporterTests
         CppStandard = "c++20",
     };
 
-    private static (VcxprojExporter.ExportResult Result, XDocument Doc, string ProjectRoot) ExportFullManifest()
+    private static (VcxprojExporter.ExportResult Result, XDocument Doc, string ProjectRoot) ExportFullManifest() =>
+        ExportManifest(FullManifest());
+
+    private static (VcxprojExporter.ExportResult Result, XDocument Doc, string ProjectRoot) ExportManifest(RxdkProjectManifest manifest)
     {
         var projectRoot = Directory.CreateTempSubdirectory("rxdk-vcxproj-export-test-").FullName;
         try
         {
-            var manifest = FullManifest();
             var json = JsonSerializer.Serialize(manifest, RxdkManifestLoader.JsonOptions);
             File.WriteAllText(Path.Combine(projectRoot, RxdkManifestLoader.ManifestFileName), json);
 
@@ -247,6 +249,44 @@ public sealed class VcxprojExporterTests
         try
         {
             Assert.Equal("c++20", ItemMetaValue(doc, "ClCompile", "CppLanguageStandard"));
+        }
+        finally { Directory.Delete(projectRoot, recursive: true); }
+    }
+
+    [Fact]
+    public void Exceptions_and_builtins_export_only_when_not_the_default()
+    {
+        // Defaults (exceptions on, builtins off) come from Rxdk.MsBuild.props, so nothing is written.
+        var (_, doc, projectRoot) = ExportFullManifest();
+        try
+        {
+            Assert.Null(ItemMetaValue(doc, "ClCompile", "ExceptionHandling"));
+            Assert.Null(ItemMetaValue(doc, "ClCompile", "Builtins"));
+        }
+        finally { Directory.Delete(projectRoot, recursive: true); }
+
+        var manifest = FullManifest();
+        manifest.Exceptions = false;
+        manifest.Builtins = true;
+        (_, doc, projectRoot) = ExportManifest(manifest);
+        try
+        {
+            Assert.Equal("Disabled", ItemMetaValue(doc, "ClCompile", "ExceptionHandling"));
+            Assert.Equal("true", ItemMetaValue(doc, "ClCompile", "Builtins"));
+        }
+        finally { Directory.Delete(projectRoot, recursive: true); }
+    }
+
+    [Fact]
+    public void Exceptions_off_in_one_configuration_exports_for_that_configuration_only()
+    {
+        var manifest = FullManifest();
+        manifest.Configurations!["Release"].Exceptions = false;
+        var (_, doc, projectRoot) = ExportManifest(manifest);
+        try
+        {
+            Assert.Equal("Disabled", ItemMetaValue(doc, "ClCompile", "ExceptionHandling", "Release"));
+            Assert.Null(ItemMetaValue(doc, "ClCompile", "ExceptionHandling", "Debug"));
         }
         finally { Directory.Delete(projectRoot, recursive: true); }
     }

@@ -100,8 +100,9 @@
                 <CLanguageStandard Condition="'%(ClCompile.CompileAs)' == 'CompileAsCpp'"></CLanguageStandard>
                 <CppLanguageStandard Condition="'%(ClCompile.CompileAs)' == 'CompileAsC'"></CppLanguageStandard>
 
-                <!-- C doesn't support 'RuntimeTypeInfo' -->
+                <!-- C doesn't support 'RuntimeTypeInfo' or C++ exceptions -->
                 <RuntimeTypeInfo Condition="'%(ClCompile.CompileAs)' == 'CompileAsC'" />
+                <ExceptionHandling Condition="'%(ClCompile.CompileAs)' == 'CompileAsC'" />
 
                 <!-- libcpp.lib (RXDK-Libs/libs/libcpp/build.zig) is itself built with _WIN32 and
                      __MINGW32__ undefined so its <locale> takes libc++'s newlib (not Win32/MSVCRT)
@@ -255,6 +256,7 @@ ___rxdk_eh_frame_end_requires_rxdk_tools_1_3_6:
                     DataLevelLinking="%(ClCompile.DataLevelLinking)"
                     RuntimeTypeInfo="%(ClCompile.RuntimeTypeInfo)"
                     Builtins="%(ClCompile.Builtins)"
+                    ExceptionHandling="%(ClCompile.ExceptionHandling)"
                     CLanguageStandard="%(ClCompile.CLanguageStandard)"
                     CppLanguageStandard="%(ClCompile.CppLanguageStandard)"
                     PreprocessorDefinitions="%(ClCompile.PreprocessorDefinitions)"
@@ -284,6 +286,7 @@ ___rxdk_eh_frame_end_requires_rxdk_tools_1_3_6:
                     DataLevelLinking="%(ClCompile.DataLevelLinking)"
                     RuntimeTypeInfo="%(ClCompile.RuntimeTypeInfo)"
                     Builtins="%(ClCompile.Builtins)"
+                    ExceptionHandling="%(ClCompile.ExceptionHandling)"
                     CLanguageStandard="%(ClCompile.CLanguageStandard)"
                     CppLanguageStandard="%(ClCompile.CppLanguageStandard)"
                     PreprocessorDefinitions="%(ClCompile.PreprocessorDefinitions)"
