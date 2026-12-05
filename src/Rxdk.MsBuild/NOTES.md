@@ -12,7 +12,7 @@ process together.
 
 For C++ (referred to as VC from now on) tasks, you want to write a C# class that implements
 `TrackedVCToolTask`. For this integration, I've written `RxdkToolTask` (for general tasks)
-and `ZigToolTask` (for Zig subcommands like `cc` or `ld`), and you should use those instead.
+and `RxdkCompilerTask` (for the LLVM tools: clang, lld, llvm-ar), and you should use those instead.
 They make writing tasks a decent bit simpler, at least compared to what the raw decompiled
 version looks like. The tasks in this are largely based on reverse engineered Clang and Linux
 remote build tasks.
@@ -160,6 +160,9 @@ depending on the type.
 I wrote a few things that make tasks easier to write.
 
 - `RxdkToolTask` has things like `PropertyOrNull`, `UpdateSwitch`, and `DumpXmlFragment`
-- `ZigToolTask` has anything common to all Zig-based tasks, like `ZigCompile` and `ZigLd`
+- `RxdkCompilerTask` has anything common to the LLVM-based tasks (`RxdkCompile`, `RxdkLink`,
+  `RxdkLib`): finding the toolchain, the target triple, the resource include and builtins archive.
+  Each task's property page is `RXDK/Current/1033/<TaskName>.xml`, named as the `.targets` file
+  loads it.
 - `Generate-Targets.ps1` calls `DumpXmlFragment` for the given task to produce a scaffold
   you can base the task's definition in the `.targets` file on

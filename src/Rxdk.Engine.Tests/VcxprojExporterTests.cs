@@ -231,7 +231,7 @@ public sealed class VcxprojExporterTests
     public void CompileFlags_export_as_ClCompileAdditionalOptions()
     {
         // Unlike the old Makefile engine, the real ClCompile target passes AdditionalOptions
-        // straight to ZigCompile, so this now has a real, working equivalent.
+        // straight to RxdkCompile, so this now has a real, working equivalent.
         var (_, doc, projectRoot) = ExportFullManifest();
         try
         {

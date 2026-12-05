@@ -221,7 +221,7 @@
         <EnumValue Name="gnu++2c"
                    DisplayName="C++2C (C++26, GNU extensions)"
                    Switch="std=gnu++2c" />
-        <!-- Not in Zig 0.16.0, ain't nobody using C++29 anyway -->
+        <!-- C++2D (C++29) is left off the page for now: no title targets it yet -->
         <!--<EnumValue Name="c++2d"
                    DisplayName="C++2D (C++29)"
                    Switch="std=c++2d" />
