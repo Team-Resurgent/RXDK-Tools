@@ -117,7 +117,12 @@ public static class ExternalBuild
         var exe = command[0];
         var args = command.Skip(1).ToList();
         var result = await ProcessRunner.RunStreamedAsync(exe, args, log, ct: ct, echoCommand: false);
-        if (!result.Success) return result.ExitCode;
+        if (!result.Success)
+        {
+            var hint = XboxBuild.HostedMainHint(args, result.StdOut + result.StdErr);
+            if (hint is not null) log?.Invoke(hint);
+            return result.ExitCode;
+        }
 
         var obj = ObjectPath(args);
         if (obj is not null && NeedsTlsRetry(args) && XboxBuild.ObjUsesEmulatedTls(obj))

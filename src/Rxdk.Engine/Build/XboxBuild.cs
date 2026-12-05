@@ -253,7 +253,26 @@ public static class XboxBuild
         if (warnCount > 0 && isCpp)
             log?.Invoke($"Note: {warnCount} warning(s) in {Path.GetFileName(source)} (not fatal)");
         if (!result.Success)
+        {
+            var hint = HostedMainHint(toolArgs, result.StdOut + result.StdErr);
+            if (hint is not null) log?.Invoke(hint);
             throw new InvalidOperationException($"Compile failed on {source} (exit {result.ExitCode})");
+        }
+    }
+
+    /// <summary>
+    /// The explanation to print when a hosted compile (manifest "builtins": true, so no
+    /// -ffreestanding) fails on the XDK's <c>void __cdecl main()</c>: clang only accepts that
+    /// signature freestanding, and its own message does not say the option is the reason.
+    /// Null when the compile is freestanding or failed for another reason.
+    /// </summary>
+    internal static string? HostedMainHint(IReadOnlyList<string> compileArgs, string compilerOutput)
+    {
+        if (compileArgs.Contains("-ffreestanding") || !compilerOutput.Contains("'main' must return 'int'"))
+            return null;
+        return "Note: this title compiles hosted (\"builtins\": true, RXDK_BUILTINS, or the Builtins property), " +
+               "and a hosted C++ build requires 'int main'. Change 'void __cdecl main()' to " +
+               "'int __cdecl main()' and return 0, or turn the option off to build freestanding as before.";
     }
 
     // True if a compiled object references emulated-TLS runtime symbols (___emutls_v.*,

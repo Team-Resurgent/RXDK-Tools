@@ -70,6 +70,20 @@ public sealed class ExternalBuildTests : IDisposable
         Assert.Contains("-std=c23", XboxRecipe.CompileFlags(tc, isCpp: false, "c++17", exceptions: false));
     }
 
+    [Fact]
+    public void HostedMainHint_OnlyForAHostedCompileThatFailedOnMain()
+    {
+        const string mainError = "x.cpp:147:1: error: 'main' must return 'int'";
+        var hosted = new[] { "-c", "x.cpp" };
+        var freestanding = new[] { "-ffreestanding", "-c", "x.cpp" };
+
+        var hint = XboxBuild.HostedMainHint(hosted, mainError);
+        Assert.NotNull(hint);
+        Assert.Contains("int __cdecl main()", hint);
+        Assert.Null(XboxBuild.HostedMainHint(freestanding, mainError));              // not hosted
+        Assert.Null(XboxBuild.HostedMainHint(hosted, "x.cpp:1:1: error: expected ';'")); // another error
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
