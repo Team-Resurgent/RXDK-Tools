@@ -129,6 +129,10 @@
                   Switch="frtti"
                   ReverseSwitch="fno-rtti"
                   Category="Code Generation" />
+    <BoolProperty Name="Builtins"
+                  DisplayName="C Library Functions as Builtins"
+                  Description="Lets the compiler expand sqrtf, fabsf, memcpy, memset and other C library calls inline (a hosted build: main must return int). Off by default: freestanding, as titles have always been built.     (No: ffreestanding, fno-builtin)"
+                  Category="Code Generation" />
     <EnumProperty Name="CLanguageStandard"
                   DisplayName="C Language Standard"
                   Description="Determines the C language standard."

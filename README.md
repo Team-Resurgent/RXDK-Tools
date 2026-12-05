@@ -331,7 +331,7 @@ rxdk_add_xbe(game TITLE_NAME "My Game" TITLE_ID 0x4D590001 ISO DEPLOY media=asse
 - **Platform:** `CMAKE_SYSTEM_NAME` is `XboxOG`, and `XBOXOG` is set. `WIN32` is not, so a project takes its Xbox branch rather than its Windows one.
 - **Configurations:** Debug, Release, RelWithDebInfo and MinSizeRel map to Debug, ReleaseFast, ReleaseSafe and ReleaseSmall. With no build type, the build is Debug. As with `rxdk build`, Release does not define `NDEBUG`.
 - **`rxdk_add_xbe(<target> ...)`** builds `<target>.xbe` after the link. `IMAGE_BUILD_JSON` takes the same settings as `"imageBuild"`, and `TITLE_NAME`, `TITLE_ID` and `STACK` override them. `ISO` also packs `XISO/<name>.iso`, with `DEPLOY` entries written as `"deployPaths"` are (`dest=source`), and repacks it when the XBE or a deployed file changes.
-- **Settings:** `RXDK_CLI` (the `Rxdk.Cli` to use), `RXDK_CXX_STANDARD` (default `c++23`), `RXDK_CXX_EXCEPTIONS` (default `ON`), and `RXDK_TLS_RETRY`, which recompiles a `thread_local` file with line tables only when full debug info would break its link, as `rxdk build` does.
+- **Settings:** `RXDK_CLI` (the `Rxdk.Cli` to use), `RXDK_CXX_STANDARD` (default `c++23`), `RXDK_CXX_EXCEPTIONS` (default `ON`), `RXDK_BUILTINS` (default `OFF`; `ON` compiles hosted, without `-ffreestanding -fno-builtin`, as `"builtins": true` in `rxdk.project.json` does), and `RXDK_TLS_RETRY`, which recompiles a `thread_local` file with line tables only when full debug info would break its link, as `rxdk build` does.
 
 `cmake/test` is a title that checks the toolchain end to end; it prints `[T]` lines to the debug output.
 

@@ -11,6 +11,8 @@
 #   RXDK_CLI            Rxdk.Cli to use (default: the one next to this file's folder)
 #   RXDK_CXX_STANDARD   C++ standard for -std= (default c++23, as rxdk.project.json)
 #   RXDK_CXX_EXCEPTIONS C++ exceptions (default ON, as rxdk.project.json)
+#   RXDK_BUILTINS       C library functions as compiler builtins (default OFF, as rxdk.project.json
+#                       "builtins"); ON drops -ffreestanding -fno-builtin (hosted: main returns int)
 #   RXDK_TLS_RETRY      Recompile a thread_local translation unit with line tables only when
 #                       full debug info would break its link, as `rxdk build` does (default: on
 #                       for Debug and RelWithDebInfo).
@@ -31,9 +33,10 @@ if(NOT RXDK_CLI)
 endif()
 set(RXDK_CLI "${RXDK_CLI}" CACHE FILEPATH "RXDK engine command line (Rxdk.Cli)")
 # CMake's compiler checks configure their own projects with this file; hand them the settings.
-list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES RXDK_CLI RXDK_CXX_STANDARD RXDK_CXX_EXCEPTIONS RXDK_TLS_RETRY)
+list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES RXDK_CLI RXDK_CXX_STANDARD RXDK_CXX_EXCEPTIONS RXDK_BUILTINS RXDK_TLS_RETRY)
 set(RXDK_CXX_STANDARD "c++23" CACHE STRING "C++ standard (-std=) for Xbox C++ code")
 option(RXDK_CXX_EXCEPTIONS "C++ exceptions in Xbox C++ code" ON)
+option(RXDK_BUILTINS "C library functions as compiler builtins (ON drops -ffreestanding -fno-builtin)" OFF)
 
 # Paths the engine resolves: the RXDK clang, llvm-ar, the SDK, imagebld and xdvdfs.
 execute_process(COMMAND "${RXDK_CLI}" toolchain-info
@@ -72,11 +75,16 @@ function(_rxdk_engine_flags out)
   set(${out} "${_flags}" PARENT_SCOPE)
 endfunction()
 
+set(_rxdk_c_args --lang c)
 set(_rxdk_cxx_args --lang c++ --cpp-std "${RXDK_CXX_STANDARD}")
 if(NOT RXDK_CXX_EXCEPTIONS)
   list(APPEND _rxdk_cxx_args --no-exceptions)
 endif()
-_rxdk_engine_flags(_rxdk_c_flags --lang c)
+if(RXDK_BUILTINS)
+  list(APPEND _rxdk_c_args --builtins)
+  list(APPEND _rxdk_cxx_args --builtins)
+endif()
+_rxdk_engine_flags(_rxdk_c_flags ${_rxdk_c_args})
 _rxdk_engine_flags(_rxdk_cxx_flags ${_rxdk_cxx_args})
 _rxdk_engine_flags(_rxdk_debug --optimize Debug)
 _rxdk_engine_flags(_rxdk_release --optimize ReleaseFast)

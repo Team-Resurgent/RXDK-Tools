@@ -12,7 +12,7 @@ static class ExternalBuildCommands
     public static void PrintUsage()
     {
         Console.Error.WriteLine("  toolchain-info              Print the compiler, archiver, SDK and tool paths (KEY=VALUE) for build systems");
-        Console.Error.WriteLine("  compile-args --lang c|c++ [--cpp-std <std>] [--no-exceptions]   Print the compile flags, one per line");
+        Console.Error.WriteLine("  compile-args --lang c|c++ [--cpp-std <std>] [--no-exceptions] [--builtins]   Print the compile flags, one per line");
         Console.Error.WriteLine("  compile-args --optimize <mode>   Print only an optimize mode's flags (Debug, ReleaseSafe, ReleaseFast, ReleaseSmall)");
         Console.Error.WriteLine("  compile-launch -- <compiler> <args...>   Compile, retrying a thread_local TU with line tables only (as rxdk build)");
         Console.Error.WriteLine("  link-exe -o <exe> [--debug] [--dxt] [--lib-dir <dir>]... <objects, libraries, @rsp>...   Link a title");
@@ -66,7 +66,8 @@ static class ExternalBuildCommands
         {
             var tc = await Toolchain.ResolveAsync();
             var cppStd = opts.TryGetValue("cpp-std", out var std) && !string.IsNullOrWhiteSpace(std) ? std : "c++23";
-            var flags = XboxRecipe.CompileFlags(tc, lang == "c++", cppStd, exceptions: !opts.ContainsKey("no-exceptions"));
+            var flags = XboxRecipe.CompileFlags(tc, lang == "c++", cppStd, exceptions: !opts.ContainsKey("no-exceptions"),
+                                                builtins: opts.ContainsKey("builtins"));
             foreach (var f in flags) Console.WriteLine(f);
             return 0;
         }

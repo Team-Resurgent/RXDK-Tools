@@ -39,6 +39,11 @@ namespace Rxdk.MsBuild.Tasks
         private bool _rtti, _rttiSet;
         public virtual bool RuntimeTypeInfo { get => _rtti; set { _rtti = value; _rttiSet = true; } }
 
+        // True (ClCompile metadata <Builtins>true</Builtins>, manifest "builtins": true) drops
+        // -ffreestanding and -fno-builtin from the list below: a hosted compile where sqrtf,
+        // memcpy and the like expand inline. Unset = false, the freestanding build as before.
+        public virtual bool Builtins { get; set; }
+
         public virtual string CLanguageStandard { get; set; }
         public virtual string CppLanguageStandard { get; set; }
         public virtual string[] PreprocessorDefinitions { get; set; }
@@ -198,7 +203,9 @@ namespace Rxdk.MsBuild.Tasks
             Opt(a, "-target ", Target);
             a.Add(Machine);
             Mapped(a, OptimizationMap, Optimization);
-            a.AddRange(AlwaysAppendList);
+            foreach (var f in AlwaysAppendList)
+                if (!Builtins || (f != "-ffreestanding" && f != "-fno-builtin"))
+                    a.Add(f);
             // -nostdinc (above) also drops clang's own resource dir, so re-add it (stddef.h/…).
             var res = ResourceInclude(root);
             if (res != null) { a.Add("-isystem"); a.Add(res); }

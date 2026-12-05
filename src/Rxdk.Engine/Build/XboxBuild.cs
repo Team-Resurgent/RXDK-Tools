@@ -108,7 +108,7 @@ public static class XboxBuild
     internal static List<string> ComposeCompileArgs(
         Toolchain tc, string? source, string? obj, IReadOnlyList<string> includeArgs,
         IReadOnlyList<string> defineArgs, IReadOnlyList<string> userFlags, bool isCpp, string cppStandard, bool exceptions,
-        RxdkOptimizeMode? optimize)
+        RxdkOptimizeMode? optimize, bool builtins = false)
     {
         var common = new List<string> { "-target", tc.TargetTriple };
         // LLVM builds with -nostdinc (below) and, unlike zig cc, do NOT keep clang's resource dir
@@ -140,6 +140,11 @@ public static class XboxBuild
             // cppFlags).
             "-femulated-tls",
         });
+        // Manifest "builtins": true -- opt in to a hosted build: sqrtf, fabsf, memcpy, memset and
+        // the rest expand inline instead of staying library calls (see RxdkProjectManifest.Builtins).
+        // Off by default, so existing titles build exactly as before.
+        if (builtins)
+            common.RemoveAll(f => f == "-ffreestanding" || f == "-fno-builtin");
         // TLS debug-info handling. -femulated-tls makes clang emit a CodeView S_*THREAD32
         // record per thread_local pointing at the native per-var symbol that emutls never
         // defines -> undefined-symbol at link. Historically we blanket-added
@@ -655,7 +660,8 @@ public static class XboxBuild
             if (isCpp) usesCpp = true;
 
             var toolArgs = ComposeCompileArgs(tc, src, obj, includeArgs, defineArgs, userFlagArgs, isCpp,
-                                              m.EffectiveCppStandard, m.Exceptions ?? true, optimize);
+                                              m.EffectiveCppStandard, m.Exceptions ?? true, optimize,
+                                              m.Builtins ?? false);
             var signature = ObjFreshness.Signature(tc.CompilerExe, toolArgs);
 
             // Incremental: skip the compile when the object is already newer than the source and

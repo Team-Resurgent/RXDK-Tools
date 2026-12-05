@@ -180,6 +180,18 @@ public sealed class RxdkProjectManifest
     public bool? Exceptions { get; set; }
 
     /// <summary>
+    /// Let the compiler treat the C library's functions as the standard functions they are.
+    /// Omitted = false (off): titles compile with -ffreestanding -fno-builtin, as they always have,
+    /// so every C library call stays an out-of-line call. Set to true to compile hosted instead:
+    /// sqrtf, fabsf, memcpy, memset and the rest expand inline (sqrtss, andps, a few moves for a
+    /// fixed-size copy) and calls whose result is known fold away -- a large share of the CPU time
+    /// in math-heavy code. A hosted title must follow the hosted rules: in C++, main returns int
+    /// (the XDK's "void __cdecl main()" only compiles freestanding), and the title must not define
+    /// C library functions itself. Can be set per configuration.
+    /// </summary>
+    public bool? Builtins { get; set; }
+
+    /// <summary>
     /// Incremental compilation. Omitted = true (on): a source is recompiled only when its object is
     /// missing or older than the source or any header it includes (tracked via clang <c>-MD</c>
     /// depfiles), and the link / imagebld / ISO steps are skipped when nothing recompiled and the
@@ -248,6 +260,7 @@ public sealed class RxdkProjectManifest
             CompileFlags = over.CompileFlags ?? CompileFlags,
             CppStandard = over.CppStandard ?? CppStandard,
             Exceptions = over.Exceptions ?? Exceptions,
+            Builtins = over.Builtins ?? Builtins,
             Incremental = over.Incremental ?? Incremental,
             // Resolved: no nested configurations remain.
             Configurations = null,

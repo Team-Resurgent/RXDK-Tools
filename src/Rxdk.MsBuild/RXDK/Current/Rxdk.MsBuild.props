@@ -107,6 +107,7 @@
             <PositionIndependentCode>false</PositionIndependentCode>
             <UseShortEnums>false</UseShortEnums>
             <RuntimeTypeInfo>false</RuntimeTypeInfo>
+            <Builtins>false</Builtins>
             <CLanguageStandard>c23</CLanguageStandard>
             <CppLanguageStandard>c++23</CppLanguageStandard>
             <PrecompiledHeader>NotUsing</PrecompiledHeader>

@@ -201,6 +201,8 @@ public static class VcxprojExporter
         Add("PreprocessorDefinitions", Join(m.Defines));
         if (!string.IsNullOrWhiteSpace(m.CppStandard) && !string.Equals(m.CppStandard.Trim(), "c++23", StringComparison.OrdinalIgnoreCase))
             Add("CppLanguageStandard", m.CppStandard!.Trim());
+        if (m.Builtins == true)
+            Add("Builtins", "true");
         if (m.CompileFlags is { Count: > 0 })
             Add("AdditionalOptions", string.Join(" ", m.CompileFlags));
 

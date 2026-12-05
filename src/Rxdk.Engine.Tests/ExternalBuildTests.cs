@@ -70,6 +70,27 @@ public sealed class ExternalBuildTests : IDisposable
         Assert.Contains("-std=c23", XboxRecipe.CompileFlags(tc, isCpp: false, "c++17", exceptions: false));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CompileFlags_FreestandingByDefault_HostedWhenBuiltinsOn(bool isCpp)
+    {
+        var tc = Toolchain.Llvm(_dir);
+        var freestanding = XboxRecipe.CompileFlags(tc, isCpp, "c++23", exceptions: true);
+        Assert.Contains("-ffreestanding", freestanding);
+        Assert.Contains("-fno-builtin", freestanding);
+        var hosted = XboxRecipe.CompileFlags(tc, isCpp, "c++23", exceptions: true, builtins: true);
+        Assert.DoesNotContain("-ffreestanding", hosted);
+        Assert.DoesNotContain("-fno-builtin", hosted);
+        // Only those two flags differ.
+        Assert.Equal(freestanding.Where(f => f != "-ffreestanding" && f != "-fno-builtin"), hosted);
+        // rxdk build and the CMake recipe agree with the option on too.
+        var build = XboxBuild.ComposeCompileArgs(
+            tc, null, null, new[] { "-I", SdkLayout.GetSdkIncludeDir() }, Array.Empty<string>(),
+            Array.Empty<string>(), isCpp, "c++23", exceptions: true, null, builtins: true);
+        Assert.Equal(build, hosted);
+    }
+
     // ---- link plan ------------------------------------------------------------------------------
 
     [Fact]

@@ -13,10 +13,11 @@ public static class XboxRecipe
     /// source/object/depfile, and the title's own includes, defines and flags. Includes the SDK
     /// include directory.
     /// </summary>
-    public static List<string> CompileFlags(Toolchain tc, bool isCpp, string cppStandard, bool exceptions) =>
+    public static List<string> CompileFlags(Toolchain tc, bool isCpp, string cppStandard, bool exceptions,
+                                            bool builtins = false) =>
         XboxBuild.ComposeCompileArgs(
             tc, null, null, new[] { "-I", SdkLayout.GetSdkIncludeDir() }, Array.Empty<string>(),
-            Array.Empty<string>(), isCpp, cppStandard, exceptions, null);
+            Array.Empty<string>(), isCpp, cppStandard, exceptions, null, builtins);
 
     /// <summary>The optimize and debug-info flags a configuration adds to <see cref="CompileFlags"/>.</summary>
     public static List<string> OptimizeFlags(RxdkOptimizeMode mode)
