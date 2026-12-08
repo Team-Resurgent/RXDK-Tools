@@ -60,7 +60,7 @@ namespace Rxdk.MsBuild.Tasks
         };
 
         protected static readonly Regex ldMessageRegex = new Regex(
-            "^\\s*(?<FILENAME>[^:]*):(((?<LINE>\\d*):)?)(\\s*(?<CATEGORY>(fatal error|error|warning|note)):)?\\s*(?<TEXT>.*)$",
+            "^\\s*(?<FILENAME>(?:[A-Za-z]:)?[^:]*):(((?<LINE>\\d*):)?)(\\s*(?<CATEGORY>(fatal error|error|warning|note)):)?\\s*(?<TEXT>.*)$",
             RegexOptions.IgnoreCase | RegexOptions.Compiled, TimeSpan.FromMilliseconds(100.0));
 
         public override bool Execute()

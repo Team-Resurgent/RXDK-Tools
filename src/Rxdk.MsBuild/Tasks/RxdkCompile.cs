@@ -151,8 +151,10 @@ namespace Rxdk.MsBuild.Tasks
             {"Default",""},{"CompileAsC","-x c"},{"CompileAsCpp","-x c++"},{"CompileAsAsm","-x assembler-with-cpp"},
         };
 
+        // FILENAME may start with a drive letter (sources are passed by full path). LINE and COLUMN are
+        // absent on driver errors ("clang: error: unknown argument").
         protected static readonly Regex clangMessageRegex = new Regex(
-            "^\\s*(?<FILENAME>[^:]*):(?<LINE>\\d*):(?<COLUMN>\\d*)\\s*:\\s*(?<CATEGORY>fatal error|error|warning|note):(?<TEXT>.*)",
+            "^\\s*(?<FILENAME>(?:[A-Za-z]:)?[^:]*):(?:(?<LINE>\\d+):(?:(?<COLUMN>\\d+):)?)?\\s*(?<CATEGORY>fatal error|error|warning|note):(?<TEXT>.*)",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         public override bool Execute()
