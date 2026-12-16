@@ -69,6 +69,9 @@ public static class XboxBuild
         "-Wno-multichar",
         "-Wno-unused-command-line-argument",
         "-Wno-deprecated-enum-enum-conversion",
+        // XDK pshpack*.h / poppack.h change the packing of the including file on purpose.
+        // Clang warns about that on every include of winsockx.h and the other packed SDK headers.
+        "-Wno-pragma-pack",
     };
 
     // Resolve a project's manifest from its committed rxdk.project.json. Every project has one:
@@ -627,6 +630,14 @@ public static class XboxBuild
         return ordered;
     }
 
+    /// <summary>
+    /// Project include directories. Each directory is both <c>-iquote</c> and <c>-I</c>.
+    /// Quoted includes search <c>-iquote</c> before the SDK, so on a case-insensitive
+    /// host <c>#include "LangInfo.h"</c> finds the project header instead of picolibc's
+    /// <c>langinfo.h</c>. Angle-bracket includes ignore <c>-iquote</c> and still search
+    /// the SDK <c>-I</c> first, then these <c>-I</c> entries, which is what Boost and
+    /// the C library need.
+    /// </summary>
     private static List<string> ResolveIncludeArgs(string projectRoot, IReadOnlyList<string>? values, string label)
     {
         var outList = new List<string>();
@@ -635,12 +646,13 @@ public static class XboxBuild
             if (string.IsNullOrWhiteSpace(rel)) continue;
             var dir = Path.GetFullPath(Path.Combine(projectRoot, rel));
             if (!Directory.Exists(dir)) throw new InvalidOperationException($"{label}: not found {dir}");
+            outList.Add($"-iquote{dir}");
             outList.Add($"-I{dir}");
         }
         return outList;
     }
 
-    /// <summary>Public includes exported by every transitive library dependency (deduped -I args).</summary>
+    /// <summary>Public includes exported by every transitive library dependency (deduped -iquote/-I args).</summary>
     private static List<string> GetTransitivePublicIncludeArgs(string projectRoot, RxdkProjectManifest m)
     {
         var seen = new HashSet<string>();
