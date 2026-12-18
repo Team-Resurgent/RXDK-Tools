@@ -276,7 +276,14 @@ public static class Pe32Helpers
 
     public static int TrimSectionRawDataSize(Span<byte> image, ref ImageNtHeaders32 ntHeaders, ImageSectionHeader section, string inputPath)
     {
+        // Raw data past VirtualSize (rounded up to 4) is file-alignment padding, not part of
+        // the section, and the XDK's imagebld leaves it out. lld pads code with int3, which the
+        // zero trim below keeps: the section then ran to the 0x200 file alignment and could end
+        // exactly on a page boundary with no page mapped after it, and code that scans a
+        // title's sections at load (the BIOS hooking D3D) read past the end and faulted.
         var rawSize = (int)section.SizeOfRawData;
+        if (section.VirtualSize != 0)
+            rawSize = (int)Math.Min(section.SizeOfRawData, (section.VirtualSize + 3) & ~3u);
         if (rawSize <= 0)
         {
             return 0;
