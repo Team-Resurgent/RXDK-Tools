@@ -5,13 +5,13 @@ namespace Rxdk.Engine.Bootstrap;
 
 /// <summary>
 /// Locates the RXDK LLVM toolchain (the Team-Resurgent clang/lld/llvm-lib fork built for the
-/// xboxog target) used to compile + link titles when the LLVM path is selected. The SDK
+/// xboxog target) used to compile + link titles and to build the SDK libraries. The SDK
 /// libraries are built and tested with exactly this clang, so codegen/predefined macros match.
 ///
-/// Resolution order (opt-in during the zig->LLVM migration): explicit override -> RXDK_LLVM env
-/// (the ROOT of an unpacked xbox-&lt;os&gt;-&lt;arch&gt;.zip: the dir holding bin/clang + lib/clang/
-/// &lt;ver&gt;/include) -> managed pinned install. Returns null when none is available, which the
-/// caller treats as "LLVM not selected/installed" and falls back to zig.
+/// Resolution order: explicit override -> RXDK_LLVM env (the ROOT of an unpacked
+/// xbox-&lt;os&gt;-&lt;arch&gt;.zip: the dir holding bin/clang + lib/clang/&lt;ver&gt;/include) ->
+/// managed pinned install (<see cref="RxdkPaths.GetLlvmInstallRoot"/>). Returns null when none is
+/// installed; callers turn that into an "install the LLVM toolchain" error.
 /// </summary>
 public static class LlvmRuntime
 {
@@ -77,12 +77,12 @@ public static class LlvmRuntime
         return File.Exists(cxx) ? cxx : ClangExe(root);
     }
 
-    /// <summary>The MSVC-style COFF librarian (llvm-lib), used to pack the SDK libs with the same
-    /// <c>/NOLOGO /OUT: @rsp</c> switches the current zig build uses (see build/coff_lib.zig).</summary>
+    /// <summary>The MSVC-style COFF librarian (llvm-lib), used to pack the SDK libs
+    /// (<c>/NOLOGO /OUT: @rsp</c>) and generate their import libs; see <c>Build.SdkLibBuild</c>.</summary>
     public static string LibExe(string root) => Path.Combine(root, "bin", Exe("llvm-lib"));
 
-    /// <summary>The archiver. llvm-ar takes the same "rcs archive @rsp" syntax as `zig ar`, so the
-    /// engine's archive step swaps only the executable. Falls back to llvm-lib if llvm-ar is absent.</summary>
+    /// <summary>The archiver for static-library projects (llvm-ar, "rcs archive @rsp" syntax).
+    /// Falls back to llvm-lib if llvm-ar is absent.</summary>
     public static string ArExe(string root)
     {
         var ar = Path.Combine(root, "bin", Exe("llvm-ar"));
@@ -91,8 +91,8 @@ public static class LlvmRuntime
 
     /// <summary>
     /// The single versioned clang builtin-include dir (&lt;root&gt;/lib/clang/&lt;major&gt;/include),
-    /// which the title compile must re-add via -isystem: it builds with -nostdinc (unlike zig cc,
-    /// which keeps clang's resource dir on the search path), so stddef.h/stdarg.h/... would
+    /// which the title compile must re-add via -isystem: it builds with -nostdinc, which also
+    /// drops clang's resource dir from the search path, so stddef.h/stdarg.h/... would
     /// otherwise be unfound. Returns null if the layout is unexpected.
     /// </summary>
     public static string? ResourceInclude(string root)
@@ -109,14 +109,13 @@ public static class LlvmRuntime
 
     /// <summary>
     /// The compiler-rt builtins archive for the i386 target (<c>libclang_rt.builtins-i386.a</c>),
-    /// or null when the toolchain doesn't ship one. Unlike <c>zig cc</c> (which auto-links its
-    /// bundled compiler-rt), a bare clang link is <c>-nostdlib</c> and provides no builtins, so the
-    /// title link must add this archive explicitly or the SDK libs' 64-bit integer helpers
-    /// (__divdi3/__udivdi3/__moddi3/__umoddi3, referenced by libcompat's MSVC __alldiv shim and
-    /// picolibc's __ultoa_invert) are undefined. Searched at the canonical clang runtime path
-    /// (&lt;root&gt;/lib/clang/&lt;ver&gt;/lib/windows) and a couple of common fallbacks. It is
-    /// linked as an ordinary archive (pull-on-demand), so libcompat's whole-archive fabs/memmove
-    /// still win the COMDAT tie-break.
+    /// or null when the toolchain doesn't ship one. The title link is <c>-nostdlib</c>, so clang
+    /// adds no builtins on its own: the link must name this archive explicitly or the SDK libs'
+    /// 64-bit integer helpers (__divdi3/__udivdi3/__moddi3/__umoddi3, referenced by libcompat's
+    /// MSVC __alldiv shim and picolibc's __ultoa_invert) are undefined. Searched at the canonical
+    /// clang runtime path (&lt;root&gt;/lib/clang/&lt;ver&gt;/lib/windows) and a couple of common
+    /// fallbacks. It is linked as an ordinary archive (pull-on-demand) and defines none of the
+    /// picolibc math symbols libcompat carries, so it never competes with them.
     /// </summary>
     public static string? BuiltinsArchive(string root)
     {

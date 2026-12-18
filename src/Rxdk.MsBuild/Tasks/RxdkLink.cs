@@ -113,8 +113,8 @@ namespace Rxdk.MsBuild.Tasks
             OptList(a, "-l", LibraryDependencies);
             // compiler-rt builtins: satisfies the SDK libs' 64-bit integer + stack-probe builtins
             // (__divdi3/__alloca/…). Placed AFTER the libs so lld resolves their undefined refs; a
-            // plain archive, pulled on demand (libcompat's whole-archive overrides still win). zig
-            // auto-linked its bundled compiler-rt here; a bare clang link must add it explicitly.
+            // plain archive, pulled on demand. The link is -nostdlib, so clang adds no runtime of
+            // its own and the archive must be named explicitly.
             var builtins = BuiltinsArchive(root);
             if (builtins != null)
                 a.Add(Quote(builtins));

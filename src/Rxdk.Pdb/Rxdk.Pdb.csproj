@@ -2,7 +2,7 @@
   <!--
     Pure-managed, cross-platform PDB reader. NO dependency on dbghelp/DIA or any native
     Windows component, so it runs identically on the win/linux/osx bridges. Built to read the
-    modern S_LOCAL / S_DEFRANGE_FRAMEPOINTER_REL local-variable records that Zig/LLVM emit,
+    modern S_LOCAL / S_DEFRANGE_FRAMEPOINTER_REL local-variable records that clang/LLVM emit,
     which dbghelp misinterprets (see Rxdk.XboxDbgBridge locals handling).
   -->
   <PropertyGroup>

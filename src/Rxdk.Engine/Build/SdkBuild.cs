@@ -5,7 +5,7 @@ namespace Rxdk.Engine.Build;
 
 /// <summary>
 /// Top-level SDK build: compiles + archives every RXDK-Libs library with the LLVM toolchain and
-/// stages the public headers, replacing the zig build orchestration (build.zig). Reads
+/// stages the public headers (the engine's <c>build-sdk</c> step). Reads
 /// build/sdk/sdk.json (lib order, the loose msvc_lldiv object for libcompat, and the header-staging
 /// copy operations) plus each lib's build/sdk/&lt;lib&gt;.json. build.ps1 packages the resulting
 /// build-out/{lib,obj,include} into the dist (lib suffixing + libcompat archive + header copy), which
@@ -17,11 +17,11 @@ public static class SdkBuild
     {
         [JsonPropertyName("libs")] public List<string> Libs { get; set; } = new();
         /// <summary>Loose objects compiled but not archived into any lib (e.g. msvc_lldiv, which
-        /// build.ps1 packs into libcompat). Same batch shape as a lib batch.</summary>
+        /// the libcompat step below packs into libcompat). Same batch shape as a lib batch.</summary>
         [JsonPropertyName("extraObjects")] public List<SdkLibBuild.Batch> ExtraObjects { get; set; } = new();
-        /// <summary>The comdat-fix lib (libcompat): specific already-built objects (picolibc math +
-        /// msvc_lldiv) archived so an external title link can't lose a COMDAT tie-break — see
-        /// build.ps1's Copy-DistCompatLib.</summary>
+        /// <summary>libcompat: specific already-built objects (libc's picolibc math + the
+        /// msvc_lldiv MSVC 64-bit division helpers) archived into one extra lib that titles link
+        /// whole-archive (see XdkLink.IsWholeArchiveLib).</summary>
         [JsonPropertyName("libcompat")] public LibCompatSpec? LibCompat { get; set; }
         [JsonPropertyName("headerExcludeExt")] public List<string> HeaderExcludeExt { get; set; } = new();
         [JsonPropertyName("headers")] public List<HeaderOp> Headers { get; set; } = new();
@@ -69,7 +69,7 @@ public static class SdkBuild
             await SdkLibBuild.BuildLibAsync(repoRoot, m, optimize, llvmOverride, log, ct);
         }
 
-        // 2. Loose objects (msvc_lldiv → libcompat, packed by build.ps1).
+        // 2. Loose objects (msvc_lldiv → libcompat, packed in step 3).
         if (sdk.ExtraObjects.Count > 0)
         {
             log?.Invoke("== loose objects (libcompat inputs) ==");

@@ -149,9 +149,9 @@ public static class VcxprojExporter
         static string StripLibExt(string s) => s.EndsWith(".lib", StringComparison.OrdinalIgnoreCase) ? s[..^4] : s;
         var libNames = (m.Libraries ?? new()).Select(StripLibExt).ToList();
 
-        // libcompat[d] needs an explicit whole-archive wrap to win its COMDAT tie-break against
-        // zig's bundled compiler-rt (fabs/sqrt/sin/...; see Rxdk.MsBuild.props' own comment): a
-        // plain "-lNAME" only pulls referenced objects, which defeats the point. No toolset-side
+        // libcompat[d] is linked whole-archive (see Rxdk.MsBuild.props' own comment and
+        // XdkLink.IsWholeArchiveLib), so it needs an explicit wrap here: a plain "-lNAME" only
+        // pulls referenced objects, which defeats the point. No toolset-side
         // auto-detection (see the same comment) -- the manifest already names it explicitly like
         // any other library (carried over from the old engine's XdkLink.IsWholeArchiveLib opt-in),
         // so it's pulled out of the plain list here and given the matching whole-archive/

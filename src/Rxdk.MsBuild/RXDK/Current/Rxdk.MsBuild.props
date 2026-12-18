@@ -153,17 +153,18 @@
                  spell that out in full: libd3d8$(D), not d3d8$(D). -->
             <LibraryDependencies>libd3d8$(D);libd3dx8$(D);libxapi$(D);libc$(D);libcpp$(D);libkernel$(D)</LibraryDependencies>
             <AdditionalDependencies />
-            <!-- No automatic libcompat[d] handling here: whether a project needs it (it wins a COMDAT
-                 tie-break against the compiler-rt builtins for fabs/sqrt/sin/...; see
-                 RXDK-Libs/build.ps1's Copy-DistCompatLib) is a per-project decision, not a toolset
-                 default. A project that needs it names libcompat$(D) in its own LibraryDependencies,
-                 same as any other library, AND wraps that one entry in a linker whole-archive/
-                 no-whole-archive pair via its own AdditionalOptions (appending to, not replacing,
-                 %(Link.AdditionalOptions) so this file's own -rtlib flag survives): a plain -lNAME
-                 only pulls referenced objects, which defeats the COMDAT tie-break. See any
-                 TemplateSrc project that links libcompat for the exact syntax. Every RXDK-Samples
-                 manifest already lists libcompat[d].lib in "libraries" for this reason, carried over
-                 from the old engine's XdkLink.IsWholeArchiveLib opt-in. -->
+            <!-- No automatic libcompat[d] handling here: whether a project links it is a per-project
+                 decision, not a toolset default. libcompat carries copies of libc's picolibc math
+                 objects (fabs/sqrt/floor/exp/log/...) and the MSVC 64-bit division helpers
+                 (_alldiv/_aulldiv/...); it is built from the "libcompat" list in RXDK-Libs'
+                 build/sdk/sdk.json. It dates from the Zig toolchain, where it had to win a COMDAT
+                 tie-break against Zig's bundled compiler-rt; the LLVM builtins archive linked today
+                 defines none of these symbols. A project that links it wraps it in a linker
+                 whole-archive/no-whole-archive pair via its own AdditionalOptions (appending to, not
+                 replacing, %(Link.AdditionalOptions) so this file's own -rtlib flag survives): a plain
+                 -lNAME only pulls referenced objects. See any TemplateSrc project that links libcompat
+                 for the exact syntax. Every RXDK-Samples manifest lists libcompat[d].lib in
+                 "libraries", carried over from the engine's XdkLink.IsWholeArchiveLib opt-in. -->
             <!-- Drop unreferenced code and data (the linker's gc-sections) in release configurations,
                  as the XDK's OPT:REF; lld's MinGW default keeps it all. -->
             <GcSections Condition="'$(UseDebugLibraries)' != 'true'">true</GcSections>

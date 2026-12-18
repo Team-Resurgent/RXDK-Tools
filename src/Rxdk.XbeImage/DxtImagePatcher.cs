@@ -9,8 +9,11 @@ namespace Rxdk.XbeImage;
 /// import/reloc directories all resolve to the wrong bytes.
 ///
 /// A normal linker emits SectionAlignment=0x1000 / FileAlignment=0x200 (RVA !=
-/// file offset), and zig cc won't let us override FileAlignment, so this patcher
-/// rewrites the image: it lays every section's raw data down at its RVA, sets
+/// file offset). Raising FileAlignment at link time (lld's --file-alignment) is not
+/// enough on its own: zero-fill (.bss, VirtualSize past a section's raw data) takes
+/// RVA space but no file space, so later sections and the image tail still would not
+/// line up. So this patcher rewrites the image: it lays every section's raw data down
+/// at its RVA (zero-filling the gaps up to SizeOfImage), sets
 /// FileAlignment == SectionAlignment, and coerces the subsystem to
 /// IMAGE_SUBSYSTEM_XBOX (14). No XBE wrapping or signing.
 /// </summary>

@@ -4,14 +4,15 @@ using Rxdk.Engine.Platform;
 namespace Rxdk.Engine.Build;
 
 /// <summary>
-/// Links Xbox title objects with Zig, mirroring the SDK's own title link (build/link_pe.zig).
-/// C# port of RXDK-VSCode xdkLink.ts. A title is: its objects + SDK libs, linked
-/// -nostdlib -nostartfiles at the XBE image base, with compiler-rt and an explicit entry.
+/// Links Xbox title objects with the RXDK clang driver + lld. C# port of RXDK-VSCode xdkLink.ts.
+/// A title is: its objects + SDK libs, linked -nostdlib -nostartfiles at the XBE image base,
+/// with the compiler-rt builtins archive and an explicit entry.
 /// libcompat[d].lib is like any other "Additional Dependencies" entry -- the project must name
 /// it explicitly (it is NOT auto-injected) -- except it is force-linked whole-archive, since a
-/// normal link only pulls in symbols something else already references, and the whole point of
-/// libcompat is to win a COMDAT tie-break against zig's compiler-rt even when nothing in the
-/// title calls its functions directly (see xdkLink.ts for the full hardware rationale).
+/// normal link only pulls in symbols something else already references. That rule dates from
+/// zig, whose bundled compiler-rt carried its own fabs/memmove/... that libcompat had to win a
+/// COMDAT tie-break against; the LLVM builtins archive linked today defines none of them (see
+/// XboxRecipe's link-order comment for why libcompat still goes first).
 /// </summary>
 public static class XdkLink
 {
@@ -37,13 +38,13 @@ public static class XdkLink
         CancellationToken ct = default,
         bool gcSections = true)
     {
-        var args = new List<string>(tc.LinkSubcommand());
+        var args = new List<string>();
 
         // C++ exception unwinding: libcpp.lib bundles libunwind, whose baremetal frame lookup
         // reads &__eh_frame_start / &__eh_frame_end to find the merged .eh_frame. Those bounds
         // aren't linker-provided on this PE target, so we bracket the section with two tiny CRT
-        // marker objects — begin linked first, end linked last — exactly like the SDK's own title
-        // link (build/link_pe.zig). Only needed when libcpp is in the link (STL / exceptions).
+        // marker objects — begin linked first, end linked last. Only needed when libcpp is in the
+        // link (STL / exceptions).
         var linksLibcpp = libs.Any(l => Path.GetFileName(l).Contains("libcpp", StringComparison.OrdinalIgnoreCase));
         string? ehBegin = null, ehEnd = null;
         if (linksLibcpp)
@@ -52,26 +53,24 @@ public static class XdkLink
 
         // Objects go through a response file: a full title has hundreds of them, and passing every
         // path on the command line blows past the Windows CreateProcess limit (~32 KB) -> the link
-        // fails with "The filename or extension is too long". Clang/zig read @file, one arg per line.
+        // fails with "The filename or extension is too long". Clang reads @file, one arg per line.
         var rsp = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(outExe))!, "link_objs.rsp");
         await File.WriteAllLinesAsync(rsp, objs.Select(o => "\"" + o.Replace('\\', '/') + "\""), ct);
         args.Add("@" + rsp);
 
         args.AddRange(libs);
-        // compiler-rt builtins (LLVM only): satisfies the SDK libs' 64-bit integer helpers
+        // compiler-rt builtins: satisfies the SDK libs' 64-bit integer helpers
         // (__divdi3/__udivdi3/…). Placed AFTER the libs so lld resolves their undefined refs
-        // against it; as a plain archive it is pulled on demand, leaving libcompat's
-        // whole-archive fabs/memmove overrides intact. zig has no archive here (its driver
-        // auto-links compiler-rt), so this is a no-op for the zig path.
+        // against it; a plain archive, pulled on demand. Null only if the toolchain ships none.
         if (tc.BuiltinsArchive is not null) args.Add(tc.BuiltinsArchive);
         if (ehEnd is not null) args.Add(ehEnd); // ___eh_frame_end must follow every .eh_frame contributor
         args.AddRange(new[]
         {
             "-target", tc.TargetTriple,
             // Must match XboxBuild.cs's compile recipe. The Xbox is a Coppermine Pentium III --
-            // CPUID reports SSE but not SSE2 -- so pin the CPU or codegen (and, under zig, the
-            // compiler-rt selection below) picks an x86 baseline that uses SSE2 for double and
-            // 64-bit integer math, whose encodings are invalid opcodes on the console.
+            // CPUID reports SSE but not SSE2 -- so pin the CPU or codegen picks an x86 baseline
+            // that uses SSE2 for double and 64-bit integer math, whose encodings are invalid
+            // opcodes on the console.
             "-march=pentium3",
             "-nostdlib", "-nostartfiles",
             "-Wl,--image-base=0x10000",
@@ -83,8 +82,8 @@ public static class XdkLink
         // variable in its own section, its exception tables tied to it, so the link keeps only the
         // code the title uses.
         if (gcSections) args.Add("-Wl,--gc-sections");
-        // Runtime lib: zig pulls its bundled compiler-rt; the LLVM fork ships none, so it links
-        // -fuse-ld=lld and takes any builtins from the explicit SDK libs (see Toolchain).
+        // Runtime: pin lld (-fuse-ld=lld). -nostdlib means clang links no runtime of its own;
+        // builtins come from the SDK libs and the explicit builtins archive above (see Toolchain).
         args.AddRange(tc.LinkRuntimeArgs());
         args.AddRange(new[] { "-e", string.IsNullOrEmpty(entry) ? "start" : entry, "-o", outExe });
 
@@ -129,7 +128,7 @@ public static class XdkLink
                 var src = Path.Combine(outDir, stem + ".S");
                 var obj = Path.Combine(outDir, stem + ".o");
                 await File.WriteAllTextAsync(src, asm, ct);
-                var asmArgs = new List<string>(tc.CompileSubcommand(false));
+                var asmArgs = new List<string>();
                 asmArgs.AddRange(new[] { "-target", tc.TargetTriple });
                 asmArgs.AddRange(XboxTarget.CodegenFlags);
                 asmArgs.AddRange(new[] { "-c", src, "-o", obj });

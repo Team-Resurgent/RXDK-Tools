@@ -5,7 +5,7 @@ namespace Rxdk.Pdb.Tests;
 /// <summary>
 /// Exercises the C13 line-number reader (address ↔ file:line) and symbol-by-name lookups that back
 /// managed, dbghelp-free source debugging. MiniLocals.pdb is clang -gcodeview (the same C13 line
-/// format Zig emits for RXDK titles).
+/// format the RXDK clang emits for titles).
 /// </summary>
 public class LineNumberReaderTests
 {

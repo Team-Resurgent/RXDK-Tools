@@ -133,18 +133,19 @@ public static class XboxRecipe
             if (resolved is null)
                 throw new InvalidOperationException(
                     $"Missing library: {libName} under sdk/lib - run RXDK SDK install");
-            // libcompat[d] must be force-linked whole-archive to win the compiler-rt comdat
-            // tie-break (see XdkLink.IsWholeArchiveLib); every other library links the normal,
-            // referenced-only way.
+            // libcompat[d] is force-linked whole-archive, ahead of everything else (see below and
+            // XdkLink.IsWholeArchiveLib); every other library links the normal, referenced-only way.
             (XdkLink.IsWholeArchiveLib(resolved) ? wholeArchiveLibs : regularLibs).Add(resolved);
         }
 
         // Emit the whole-archive override(s) AHEAD of every other archive (per f849319). libcompat
-        // carries picolibc's fabs/sqrt/sin/cos/rem_pio2/memmove/... which must beat zig
-        // compiler-rt's per-symbol COMDAT copies (SSE2 memmove faults on a PIII; the x87 fabs
-        // corrupts the FPU stack). Defining them first means libc's identical copies are never
-        // pulled -- when libcompat trailed libc, a pull of libc's copy (e.g. rem_pio2 via a trig
-        // call) duplicate-symbol'd against the whole-archived version and failed the link.
+        // carries copies of libc's picolibc fabs/sqrt/sin/cos/rem_pio2/... objects (plus the MSVC
+        // __alldiv helpers). Defining them first means libc's identical copies are never pulled --
+        // when libcompat trailed libc, a pull of libc's copy (e.g. rem_pio2 via a trig call)
+        // duplicate-symbol'd against the whole-archived version and failed the link. (libcompat
+        // was made to beat the per-symbol COMDAT copies in zig's bundled compiler-rt -- an SSE2
+        // memmove that faults on a PIII, an x87 fabs that corrupted the FPU stack; the LLVM
+        // compiler-rt builtins archive linked today defines none of these symbols.)
         foreach (var wa in wholeArchiveLibs)
         {
             linkLibs.Add("-Wl,--whole-archive");

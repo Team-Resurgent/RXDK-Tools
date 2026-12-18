@@ -26,7 +26,7 @@ public sealed record LocalVariable(
 
 /// <summary>
 /// The function whose code contains a queried RVA, plus its frame-relative locals. This is the
-/// managed replacement for dbghelp's (broken) locals enumeration on Zig/LLVM PDBs.
+/// managed replacement for dbghelp's (broken) locals enumeration on clang/LLVM PDBs.
 /// </summary>
 public sealed class FrameInfo
 {

@@ -6,7 +6,7 @@ namespace Rxdk.Pdb.Symbols;
 
 /// <summary>
 /// Reads per-module CodeView symbol streams to answer "what are the locals of the function at this
-/// RVA?". Handles the modern S_LOCAL + S_DEFRANGE_FRAMEPOINTER_REL encoding (Zig/LLVM) as well as
+/// RVA?". Handles the modern S_LOCAL + S_DEFRANGE_FRAMEPOINTER_REL encoding (clang/LLVM) as well as
 /// the legacy S_BPREL32 / S_REGREL32 records, so the same reader works across toolchains.
 /// </summary>
 public sealed class SymbolReader

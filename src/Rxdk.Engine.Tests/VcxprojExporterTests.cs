@@ -144,8 +144,8 @@ public sealed class VcxprojExporterTests
     [Fact]
     public void Libcompat_is_pulled_out_of_LibraryDependencies_into_a_whole_archive_AdditionalOptions()
     {
-        // libcompat[d] needs -Wl,--whole-archive wrapping to win its COMDAT tie-break against zig's
-        // bundled compiler-rt -- a plain "-lNAME" (LibraryDependencies) only pulls referenced
+        // libcompat[d] is linked whole-archive, so it needs -Wl,--whole-archive wrapping -- a
+        // plain "-lNAME" (LibraryDependencies) only pulls referenced
         // objects, defeating the point. No toolset-side auto-detection (Rxdk.MsBuild.props no
         // longer force-links it for every project): the exporter does this once, per project, at
         // generation time, and must never emit it as a second, redundant plain entry too.
