@@ -226,7 +226,7 @@ public static class SdkLibBuild
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(repoRoot, objRel))!);
 
                 var compiler = useCpp ? LlvmRuntime.ClangxxExe(root) : LlvmRuntime.ClangExe(root);
-                var args = new List<string>(XboxTarget.CodegenFlags) { $"--target={triple}", "-c", "-o", objRel };
+                var args = new List<string>(XboxTarget.CodegenFlagsFor(triple)) { $"--target={triple}", "-c", "-o", objRel };
                 if (!isS) args.AddRange(batch.Flags);
                 args.Add(opt);
                 if (resource is not null) { args.Add("-isystem"); args.Add(resource); }

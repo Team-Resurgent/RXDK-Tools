@@ -23,4 +23,11 @@ public sealed class XboxTargetTests
         // long double; clang's i686-pc-windows-gnu default is the 80-bit x87 type.
         Assert.Contains("-mlong-double-64", XboxTarget.CodegenFlags);
     }
+
+    [Fact]
+    public void CodegenFlags_KeepDwarfExceptions()
+    {
+        // The Xbox clang defaults i686-windows-gnu to SEH; the RXDK EH runtime is DWARF/libunwind.
+        Assert.Contains("-fdwarf-exceptions", XboxTarget.CodegenFlags);
+    }
 }

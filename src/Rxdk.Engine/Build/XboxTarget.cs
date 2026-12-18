@@ -1,3 +1,4 @@
+using System.Linq;
 namespace Rxdk.Engine.Build;
 
 /// <summary>
@@ -16,7 +17,20 @@ public static class XboxTarget
     /// as it is with the XDK's MSVC compiler, the msvc-ABI SDK libraries (libxnet, libxonline)
     /// and the Xbox 360. The i686-pc-windows-gnu default is the 80-bit x87 type, which made
     /// <c>DECIMAL_DIG</c> 21 and mixed two <c>long double</c> layouts in one image.</item>
+    /// <item><c>-fdwarf-exceptions</c>: C++ exceptions use the Itanium/DWARF model that RXDK's
+    /// libunwind + libc++abi runtime implements. The Xbox clang now defaults i686-windows-gnu to
+    /// SEH (WinEH), which predefines <c>__SEH__</c> and would route libc++abi to <c>&lt;windows.h&gt;</c>
+    /// and emit SEH scope tables instead of .eh_frame.</item>
     /// </list>
     /// </summary>
-    public static readonly IReadOnlyList<string> CodegenFlags = new[] { "-march=pentium3", "-mlong-double-64" };
+    public static readonly IReadOnlyList<string> CodegenFlags = new[] { "-march=pentium3", "-mlong-double-64", "-fdwarf-exceptions" };
+
+    /// <summary>
+    /// <see cref="CodegenFlags"/> for a compile triple. The msvc-ABI SDK libraries (libxnet, libxonline)
+    /// keep the MSVC/SEH model: clang rejects <c>-fdwarf-exceptions</c> for an msvc triple.
+    /// </summary>
+    public static IReadOnlyList<string> CodegenFlagsFor(string triple) =>
+        triple.Contains("msvc", StringComparison.OrdinalIgnoreCase)
+            ? CodegenFlags.Where(f => f != "-fdwarf-exceptions").ToArray()
+            : CodegenFlags;
 }

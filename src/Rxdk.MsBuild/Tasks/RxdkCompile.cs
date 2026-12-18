@@ -75,6 +75,8 @@ namespace Rxdk.MsBuild.Tasks
             // long double is the 64-bit double type, as with the XDK compiler; must match
             // Rxdk.Engine.Build.XboxTarget.CodegenFlags, which builds the SDK libraries.
             "-mlong-double-64",
+            // DWARF (Itanium) C++ EH, as the RXDK runtime expects; must match XboxTarget.CodegenFlags.
+            "-fdwarf-exceptions",
             // Every Xbox title is built with _XBOX/XBOX defined (the XDK did this); a lot of
             // Xbox headers/code select their platform path on it.
             "-D_XBOX", "-DXBOX",
