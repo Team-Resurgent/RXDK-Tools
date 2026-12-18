@@ -7,20 +7,21 @@ using Rxdk.Engine.Platform;
 namespace Rxdk.Engine.Build;
 
 /// <summary>
-/// Builds an RXDK SDK library (libc / libxapi / libd3d8 / …) from a JSON manifest, with the RXDK
-/// LLVM toolchain, as a drop-in replacement for the zig build system (build.zig + build/*.zig +
-/// per-lib build.zig/sources.zig). The manifest captures exactly what the zig build did — the
-/// per-lib flag sets, include dirs and source "batches" — so the emitted clang argv is
-/// byte-for-byte the same as <c>zig build &lt;lib&gt; --verbose</c> in LLVM mode, and the objects
-/// (and the packed .lib) come out byte-identical. See docs/llvm-toolchain-plan.md.
+/// Builds an RXDK SDK library (libc / libxapi / libd3d8 / …) from its JSON manifest
+/// (RXDK-Libs <c>build/sdk/&lt;lib&gt;.json</c>) with the RXDK LLVM toolchain. The manifest holds
+/// everything lib-specific — target ABI, the per-batch flag sets, include dirs and source lists —
+/// and this class applies one fixed recipe to it, so a lib's build is fully described by its
+/// manifest. Builds are deterministic: a fixed SOURCE_DATE_EPOCH, and each object's COFF
+/// timestamp zeroed, so the objects and the packed .lib are bit-for-bit reproducible.
 ///
-/// The reproduction recipe (from build/compile_c.zig + coff_lib.zig), which this matches exactly:
+/// The recipe:
 ///   cwd = repo root
 ///   clang[++]  &lt;XboxTarget.CodegenFlags&gt;  --target=&lt;triple&gt;  -c -o build-out/obj/&lt;sub&gt;/&lt;stem&gt;.o
 ///              &lt;batch-flags…&gt;  &lt;opt&gt;  -isystem &lt;resource&gt;  -I&lt;inc&gt;…  &lt;abs-src&gt;
 ///   llvm-lib /NOLOGO /OUT:build-out/lib/&lt;name&gt;.lib @&lt;rsp&gt;
-/// where &lt;stem&gt; is the source path with '/','\\','.',':',' ' → '_' (matching zig's uniqueStem),
-/// obj/include paths are repo-relative and the source path is absolute (matching zig's addFileArg).
+/// where &lt;stem&gt; is the source path with '/','\\','.',':',' ' → '_' (<see cref="UniqueStem"/>),
+/// obj/include paths are repo-relative and the source path is absolute. An import-only manifest
+/// (libkernel/libxbdm) instead generates the .lib from a .def with llvm-lib.
 /// </summary>
 public static class SdkLibBuild
 {
@@ -50,21 +51,23 @@ public static class SdkLibBuild
     {
         /// <summary>true → clang++ (C++), false → clang (C / .s assembly).</summary>
         [JsonPropertyName("cpp")] public bool Cpp { get; set; }
-        /// <summary>Object output subdir under build-out/obj (matches zig's out_subdir, so member
-        /// names in the archive line up).</summary>
+        /// <summary>Object output subdir under build-out/obj. The object paths (and so the archive
+        /// member names) derive from it, and sdk.json's libcompat list names objects by these
+        /// paths.</summary>
         [JsonPropertyName("outSubdir")] public string OutSubdir { get; set; } = "";
-        /// <summary>The exact per-batch compile flags between the target triple and the opt flag
-        /// (everything the zig build passed as `flags`). NOT including -march/--target/-c/-o/-O*/
-        /// -isystem/-I — those are added around this list.</summary>
+        /// <summary>The exact per-batch compile flags between the target triple and the opt flag.
+        /// NOT including -march/--target/-c/-o/-O*/-isystem/-I — those are added around this list.
+        /// Not applied to .s sources.</summary>
         [JsonPropertyName("flags")] public List<string> Flags { get; set; } = new();
-        /// <summary>Optional per-batch opt-flag override for RELEASE (ReleaseSmall) builds, when the
-        /// zig build forced something other than -Os (e.g. libd3d8's se/mpintr.cpp is built -O2 to
-        /// dodge an -Os miscompile — see rxdk-msvc-port-hazards / the release-miscompile notes).
-        /// Null → the standard -Os.</summary>
+        /// <summary>Optional per-batch opt-flag override for RELEASE (ReleaseSmall) builds, for a
+        /// batch that must build with something other than -Os (e.g. libd3d8's se/mpintr.cpp is
+        /// built -O2 to dodge an -Os miscompile — see rxdk-msvc-port-hazards / the
+        /// release-miscompile notes). Null → the standard -Os.</summary>
         [JsonPropertyName("optRelease")] public string? OptRelease { get; set; }
-        /// <summary>Optional per-batch opt-flag override for DEBUG builds, when zig forced something
-        /// other than -O0 (e.g. __asm-block files like libxgraphics swizzler that don't compile at
-        /// -O0 and are built ≥ -O2 in both configs). Null → the standard -O0.</summary>
+        /// <summary>Optional per-batch opt-flag override for DEBUG builds, for a batch that must
+        /// build with something other than -O0 (e.g. __asm-block files like libxgraphics swizzler
+        /// that don't compile at -O0 and are built ≥ -O2 in both configs). Null → the standard
+        /// -O0.</summary>
         [JsonPropertyName("optDebug")] public string? OptDebug { get; set; }
         [JsonPropertyName("includeDirs")] public List<string> IncludeDirs { get; set; } = new();
         [JsonPropertyName("sources")] public List<string> Sources { get; set; } = new();
@@ -72,9 +75,9 @@ public static class SdkLibBuild
 
     // ---- build ----
 
-    /// <summary>Maps the config's optimize level to the single opt flag zig passed (optFlag in
-    /// build.zig): Debug -O0, ReleaseSmall -Os. (ReleaseSafe -O2 / ReleaseFast -O3 kept for
-    /// completeness; the dist ships Debug + ReleaseSmall.)</summary>
+    /// <summary>Maps the config's optimize level to the single opt flag every SDK lib compile gets
+    /// (unless a batch overrides it): Debug -O0, ReleaseSmall -Os. (ReleaseSafe -O2 / ReleaseFast
+    /// -O3 kept for completeness; the dist ships Debug + ReleaseSmall.)</summary>
     public static string OptFlag(RxdkOptimizeMode optimize) => optimize switch
     {
         RxdkOptimizeMode.Debug => "-O0",
@@ -95,8 +98,8 @@ public static class SdkLibBuild
     /// <summary>
     /// Zero the COFF header TimeDateStamp (a little-endian uint32 at byte offset 4) that this
     /// clang stamps with the wall-clock build time — the one source of run-to-run non-determinism
-    /// in an otherwise byte-identical object (proven timestamp-masked vs the zig build). Zeroing it
-    /// makes every engine build of a lib bit-for-bit reproducible.
+    /// in an otherwise byte-identical object. Zeroing it makes every engine build of a lib
+    /// bit-for-bit reproducible.
     /// </summary>
     private static void ZeroCoffTimestamp(string objPath)
     {
@@ -113,7 +116,9 @@ public static class SdkLibBuild
     private static string TargetTriple(string abi) =>
         abi.Equals("msvc", StringComparison.OrdinalIgnoreCase) ? "i686-pc-windows-msvc" : "i686-pc-windows-gnu";
 
-    /// <summary>zig's uniqueStem: sanitize a source path into an object basename.</summary>
+    /// <summary>Sanitize a source path into an object basename: '/', '\\', '.', ':' and ' ' each
+    /// become '_' (e.g. libs/libc/foo.c → libs_libc_foo_c), so every source gets a unique,
+    /// flat object name.</summary>
     public static string UniqueStem(string src)
     {
         var sb = new StringBuilder(src.Length);
@@ -123,9 +128,8 @@ public static class SdkLibBuild
     }
 
     /// <summary>
-    /// Build one SDK library into <c>&lt;repoRoot&gt;/build-out/lib/&lt;name&gt;.lib</c>, matching the
-    /// zig build byte-for-byte. Returns the (repo-relative) lib path. Throws on any compile/pack
-    /// failure.
+    /// Build one SDK library into <c>&lt;repoRoot&gt;/build-out/lib/&lt;name&gt;.lib</c>.
+    /// Returns the (repo-relative) lib path. Throws on any compile/pack failure.
     /// </summary>
     public static async Task<string> BuildLibAsync(
         string repoRoot, LibManifest manifest, RxdkOptimizeMode optimize,
@@ -142,7 +146,7 @@ public static class SdkLibBuild
         Directory.CreateDirectory(Path.Combine(repoRoot, "build-out/lib"));
 
         // Import library: generate from a decorated .def (libkernel/libxbdm), no compilation.
-        // Mirrors libs/lib{kernel,xbdm}/build.zig: llvm-lib /NOLOGO /machine:x86 /def: /out:.
+        // llvm-lib /NOLOGO /machine:<machine> /def:<def> /OUT:<lib>.
         if (manifest.Import is { } imp)
         {
             var importLibRel = $"build-out/lib/{manifest.Name}.lib";
@@ -167,11 +171,10 @@ public static class SdkLibBuild
     }
 
     /// <summary>
-    /// Archive objects into build-out/lib/&lt;name&gt;.lib with the MSVC librarian, mirroring
-    /// build/coff_lib.zig: an @rsp of quoted, CRLF-separated object paths (in the given order), then
-    /// llvm-lib /NOLOGO /OUT: @rsp. llvm-lib records each object's path (as given) as the archive
-    /// member name, so the rsp lists ABSOLUTE native paths — the same ones zig writes
-    /// (obj.getPath(b)) — for a byte-identical archive. Returns the repo-relative lib path.
+    /// Archive objects into build-out/lib/&lt;name&gt;.lib with the MSVC librarian: an @rsp of
+    /// quoted, CRLF-separated object paths (in the given order), then llvm-lib /NOLOGO /OUT: @rsp.
+    /// llvm-lib records each object's path (as given) as the archive member name; the rsp lists
+    /// ABSOLUTE native paths. Returns the repo-relative lib path.
     /// </summary>
     public static async Task<string> ArchiveAsync(
         string repoRoot, string root, string name, IReadOnlyList<string> objRelPaths,
@@ -195,7 +198,7 @@ public static class SdkLibBuild
 
     /// <summary>Compile every source in <paramref name="batches"/> to build-out/obj, returning the
     /// repo-relative object paths in build order (used by both a lib build and the loose msvc_lldiv
-    /// object). Matches build/compile_c.zig exactly; the caller resolves the toolchain once.</summary>
+    /// object), per the recipe in the class summary; the caller resolves the toolchain once.</summary>
     public static async Task<List<string>> CompileBatchesAsync(
         string repoRoot, string root, string? resource, string triple,
         IReadOnlyList<Batch> batches, RxdkOptimizeMode optimize, string defaultOpt,
@@ -212,7 +215,7 @@ public static class SdkLibBuild
             foreach (var srcRel in batch.Sources)
             {
                 var ext = Path.GetExtension(srcRel);
-                // .asm is skipped entirely (as in compile_c.zig); .s goes through the C driver
+                // .asm is skipped entirely (no manifest lists one); .s goes through the C driver
                 // (clang, never clang++) and skips the C/C++ flags but keeps opt + includes.
                 if (ext.Equals(".asm", StringComparison.OrdinalIgnoreCase)) continue;
                 var isS = ext.Equals(".s", StringComparison.OrdinalIgnoreCase);
@@ -228,7 +231,7 @@ public static class SdkLibBuild
                 args.Add(opt);
                 if (resource is not null) { args.Add("-isystem"); args.Add(resource); }
                 foreach (var inc in batch.IncludeDirs) args.Add($"-I{inc}");
-                args.Add(Path.GetFullPath(Path.Combine(repoRoot, srcRel)));  // absolute src (zig addFileArg)
+                args.Add(Path.GetFullPath(Path.Combine(repoRoot, srcRel)));  // absolute src path
 
                 var r = await ProcessRunner.RunStreamedAsync(compiler, args, log, workingDirectory: repoRoot, ct: ct, extraEnv: ReproEnv);
                 if (!r.Success)

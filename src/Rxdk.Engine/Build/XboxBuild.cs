@@ -24,10 +24,11 @@ public sealed class BuildOptions
 }
 
 /// <summary>
-/// Compiles + links an Xbox title (or static library / DXT) with Zig and imagebld. C# port
-/// of RXDK-VSCode xboxBuild.ts. The compile recipe matches the SDK's own title target
-/// (build/xbox_target.zig): x86-windows-gnu, -nostdinc, force-included picolibc.h, so only
-/// the staged SDK headers are on the path; -march=pentium3 for the Xbox CPU.
+/// Compiles + links an Xbox title (or static library / DXT) with the RXDK LLVM toolchain
+/// (clang + lld, see <see cref="Toolchain"/>) and imagebld. C# port of RXDK-VSCode xboxBuild.ts.
+/// The compile recipe: i686-pc-windows-gnu, -nostdinc, force-included picolibc.h, so only the
+/// staged SDK headers (plus clang's own resource headers) are on the path; -march=pentium3 for
+/// the Xbox CPU.
 /// </summary>
 public static class XboxBuild
 {
@@ -44,8 +45,9 @@ public static class XboxBuild
             : RxdkOptimizeMode.ReleaseFast;
 
 
-    // -I (not -isystem) everywhere: the SDK's clean-room windef.h/etc. must win over zig's
-    // bundled MinGW headers, which -isystem would let shadow them.
+    // -I (not -isystem) everywhere: -I dirs are searched before the -isystem clang resource dir,
+    // so the SDK's own headers win where both ship one of the same name (limits.h, stdint.h,
+    // inttypes.h, ...).
     // The sample + framework code is compiled warning-clean; only these unavoidable suppressions
     // remain, and none of them is a fixable source defect:
     //   * c++11-narrowing / address-of-temporary — clang treats these as hard ERRORS on legacy
@@ -114,8 +116,8 @@ public static class XboxBuild
         RxdkOptimizeMode? optimize, bool builtins = false)
     {
         var common = new List<string> { "-target", tc.TargetTriple };
-        // LLVM builds with -nostdinc (below) and, unlike zig cc, do NOT keep clang's resource dir
-        // on the search path, so re-add it here or stddef.h/stdarg.h/... are unfound (empty for zig).
+        // The build uses -nostdinc (below), which also drops clang's resource dir from the search
+        // path, so re-add it here or stddef.h/stdarg.h/... are unfound.
         common.AddRange(tc.ResourceIncludeArgs);
         if (optimize is { } mode)
             common.AddRange(OptimizeMode.CompileFlags(mode));
@@ -139,8 +141,8 @@ public static class XboxBuild
             // Windows __tls_index/TEB %fs model, which the RXDK runtime never sets up.
             // Without this, any title `__thread`/`thread_local` (e.g. stb_image's
             // stbi__g_failure_reason / vertically_flip_on_load) reads a wild fixed
-            // address and bugchecks. Matches how libcpp is built (xbox_target.zig
-            // cppFlags).
+            // address and bugchecks. Matches how libcpp is built (-femulated-tls in
+            // RXDK-Libs build/sdk/libcpp.json).
             "-femulated-tls",
         });
         // Manifest "builtins": true -- opt in to a hosted build: sqrtf, fabsf, memcpy, memset and
@@ -188,7 +190,6 @@ public static class XboxBuild
             // The standard is per-project (manifest "cppStandard"), defaulting to c++23. XDK-era
             // code that uses the C++98 allocator members has to name an older one -- libc++ gates
             // those on the standard with no opt-in macro, unlike auto_ptr just below.
-            toolArgs.AddRange(tc.CompileSubcommand(true));
             toolArgs.AddRange(new[] { $"-std={cppStandard}", "-nostdinc++",
                                       exceptions ? "-fexceptions" : "-fno-exceptions", "-frtti" });
             // Without exceptions the title links the XDK's operator new, which returns NULL on
@@ -224,7 +225,6 @@ public static class XboxBuild
         }
         else
         {
-            toolArgs.AddRange(tc.CompileSubcommand(false));
             toolArgs.Add("-std=c23");
         }
         toolArgs.AddRange(common);
@@ -793,7 +793,7 @@ public static class XboxBuild
         // one token per line, exactly like the clang driver in XdkLink. Mirror it.
         var arRsp = Path.Combine(outDir, "archive_objs.rsp");
         await File.WriteAllLinesAsync(arRsp, objs.Select(o => "\"" + o.Replace('\\', '/') + "\""), ct);
-        var arArgs = new List<string>(tc.ArchiveSubcommand()) { "rcs", lib, "@" + arRsp };
+        var arArgs = new List<string> { "rcs", lib, "@" + arRsp };
         var ar = await ProcessRunner.RunStreamedAsync(tc.ArchiverExe, arArgs, log, ct: ct);
         if (!ar.Success) throw new InvalidOperationException($"Archiving {lib} failed (exit {ar.ExitCode})");
         log?.Invoke($"Archived {lib}");

@@ -4,9 +4,7 @@ namespace Rxdk.Engine.Build;
 
 /// <summary>
 /// The compiler/archiver/linker used to build a title: the RXDK <c>clang</c>/<c>lld</c>/<c>llvm-ar</c>
-/// fork (target <c>i686-pc-windows-gnu</c>). This was a zig-vs-LLVM abstraction during the migration;
-/// zig has since been retired, so it now resolves the LLVM toolchain only. The subcommand/runtime
-/// accessors are kept (returning the clang-native forms) so the link/compile callers are unchanged.
+/// fork (target <c>i686-pc-windows-gnu</c>), resolved once per build.
 /// </summary>
 public sealed class Toolchain
 {
@@ -31,16 +29,6 @@ public sealed class Toolchain
 
     /// <summary>Human label for diagnostics.</summary>
     public string Name => "LLVM (clang)";
-
-    /// <summary>Leading subcommand token for a compile invocation — none: clang is the compiler
-    /// itself (the -x flag states the language). Kept for the caller's signature.</summary>
-    public IEnumerable<string> CompileSubcommand(bool isCpp) => Array.Empty<string>();
-
-    /// <summary>Leading token for an archive invocation — none for llvm-ar.</summary>
-    public IEnumerable<string> ArchiveSubcommand() => Array.Empty<string>();
-
-    /// <summary>Leading token for a link (driver) invocation — none for clang.</summary>
-    public IEnumerable<string> LinkSubcommand() => Array.Empty<string>();
 
     /// <summary>Link-driver runtime-lib args: pin lld. The fork clang ships no compiler-rt, so the
     /// runtime comes from the explicit SDK libs (and <see cref="BuiltinsArchive"/>).</summary>

@@ -104,7 +104,7 @@
                 <RuntimeTypeInfo Condition="'%(ClCompile.CompileAs)' == 'CompileAsC'" />
                 <ExceptionHandling Condition="'%(ClCompile.CompileAs)' == 'CompileAsC'" />
 
-                <!-- libcpp.lib (RXDK-Libs/libs/libcpp/build.zig) is itself built with _WIN32 and
+                <!-- libcpp.lib (RXDK-Libs/build/sdk/libcpp.json) is itself built with _WIN32 and
                      __MINGW32__ undefined so its <locale> takes libc++'s newlib (not Win32/MSVCRT)
                      locale + support backend; a consuming C++ TU that doesn't match pulls libc++'s
                      Windows backend instead and fails on MSVC-only types like _locale_t that

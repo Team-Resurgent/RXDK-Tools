@@ -11,7 +11,7 @@ public sealed record ProcessResult(int ExitCode, string StdOut, string StdErr)
 /// <summary>
 /// Runs a child process and captures its output. The pure-.NET analog of the
 /// child_process execFile/spawn calls scattered across RXDK-VSCode. Used for git
-/// (SDK staging) and, later, the Zig/imagebld/xbcp build+deploy pipeline.
+/// (SDK staging) and the clang/imagebld/xbcp build + deploy pipeline.
 /// </summary>
 public static class ProcessRunner
 {

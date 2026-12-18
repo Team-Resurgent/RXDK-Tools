@@ -1,8 +1,8 @@
 namespace Rxdk.Engine.Platform;
 
 /// <summary>
-/// Platform paths for host tools, the staged SDK, and the managed Zig install. Ported from the
-/// path logic in RXDK-VSCode (bridgePath.ts, hostTools.ts, sdkStaging.ts, zigRuntime.ts). Now that
+/// Platform paths for host tools, the staged SDK, and the managed LLVM install. Ported from the
+/// path logic in RXDK-VSCode (bridgePath.ts, hostTools.ts, sdkStaging.ts, llvmRuntime.ts). Now that
 /// this engine is shared by both IDEs -- VS20XX (Windows) and VS Code (Windows/Linux/macOS) -- it is
 /// cross-platform: the executable suffix and RID follow the OS, and the …/RXDK roots honor the
 /// RXDK_STAGED_* env overrides the caller sets for its per-platform layout.

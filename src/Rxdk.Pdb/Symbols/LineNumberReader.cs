@@ -15,7 +15,7 @@ public sealed record LineEntry(uint RvaStart, uint RvaEnd, uint Line, string Fil
 /// letting source-level debugging work off a PDB on non-Windows hosts.
 ///
 /// "C13" is the modern CodeView debug-info format version (CV_SIGNATURE_C13 = 4) — it has nothing
-/// to do with the C11/C23 language standards; clang/Zig emit it for C++23 titles all the same.
+/// to do with the C11/C23 language standards; clang emits it for C++23 titles all the same.
 /// </summary>
 public sealed class LineNumberReader
 {

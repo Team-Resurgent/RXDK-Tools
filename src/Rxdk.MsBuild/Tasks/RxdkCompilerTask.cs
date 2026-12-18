@@ -39,7 +39,8 @@ namespace Rxdk.MsBuild.Tasks
         /// <summary>
         /// Resolve the LLVM toolchain root (the dir with bin/clang), or null (logging an error).
         /// RXDK_LLVM is an OVERRIDE (CI / non-standard install); the normal case is the managed
-        /// install the RXDK tool window's Complete Setup put at %LocalAppData%\RXDK\llvm.
+        /// install that Complete Setup (or the standalone installer) put under the RXDK install
+        /// root's llvm folder, %ProgramData%\RXDK\llvm by default.
         /// </summary>
         protected string ResolveLlvmRoot()
         {
@@ -62,13 +63,10 @@ namespace Rxdk.MsBuild.Tasks
 
         private static IEnumerable<string> ManagedLlvmCandidates()
         {
-            // The shared RXDK data root: %ProgramData%\RXDK by default, or the RXDK env override
-            // (the standalone installer's custom path); a sibling of sdk/tools/docs/samples.
-            var over = Environment.GetEnvironmentVariable("RXDK");
-            var dataRoot = !string.IsNullOrWhiteSpace(over)
-                ? over.Trim()
-                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "RXDK");
-            var root = Path.Combine(dataRoot, "llvm");
+            // llvm\ sits beside sdk/tools/docs/samples under the RXDK install root -- the RXDK
+            // override, the standalone installer's recorded custom path, or %ProgramData%\RXDK --
+            // the same root the engine installs it into.
+            var root = Path.Combine(DataRoot(), "llvm");
             foreach (var name in ArchiveDirNames)
                 yield return Path.Combine(root, name);
             yield return root; // in case the archive was unpacked flat
