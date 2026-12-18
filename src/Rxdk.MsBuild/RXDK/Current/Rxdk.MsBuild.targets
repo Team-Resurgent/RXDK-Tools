@@ -394,6 +394,7 @@ ___rxdk_eh_frame_end_requires_rxdk_tools_1_3_6:
                LinkerScript="%(Link.LinkerScript)"
                UnresolvedSymbolReferences="%(Link.UnresolvedSymbolReferences)"
                OptimizeforMemory="%(Link.OptimizeforMemory)"
+               GcSections="%(Link.GcSections)"
                LibraryPath="$(LibraryPath)"
                AdditionalLibraryDirectories="%(Link.AdditionalLibraryDirectories)"
                IgnoreSpecificDefaultLibraries="%(Link.IgnoreSpecificDefaultLibraries)"

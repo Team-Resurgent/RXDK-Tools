@@ -975,7 +975,8 @@ public static class XboxBuild
             var exe = Path.GetFullPath(Path.Combine(outDir, $"{projectName}.exe"));
             var linkResult = await XdkLink.LinkAsync(
                 tc, objs, linkLibs, exe, entry,
-                OptimizeMode.KeepsDebugInfo(optimize), log, ct);
+                OptimizeMode.KeepsDebugInfo(optimize), log, ct,
+                manifest.GcSections ?? optimize != RxdkOptimizeMode.Debug);
             if (!linkResult.Success)
                 throw new InvalidOperationException($"Link failed (exit {linkResult.ExitCode})");
             log?.Invoke($"Linked {exe}");

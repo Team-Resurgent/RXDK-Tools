@@ -26,6 +26,8 @@ namespace Rxdk.MsBuild.Tasks
         public virtual bool UnresolvedSymbolReferences { get; set; }
         public virtual string[] LibraryPath { get; set; }
         public virtual bool OptimizeforMemory { get; set; }
+        /// <summary>Drop unreferenced code and data (-Wl,--gc-sections). The props turn it on for release configurations.</summary>
+        public virtual bool GcSections { get; set; }
         public virtual string[] AdditionalLibraryDirectories { get; set; } // accepted, not emitted (matches previous task)
         public virtual string[] IgnoreSpecificDefaultLibraries { get; set; }
         public virtual bool ForceUndefineSymbolReferences { get; set; }
@@ -88,6 +90,7 @@ namespace Rxdk.MsBuild.Tasks
             Opt(a, "-T ", LinkerScript);
             Flag(a, UnresolvedSymbolReferences, "-Wl,--no-undefined");
             Flag(a, OptimizeforMemory, "-Wl,--no-keep-memory");
+            Flag(a, GcSections, "-Wl,--gc-sections");
             OptList(a, "-L ", LibraryPath);
             OptList(a, "-Wl,--exclude-libs=", IgnoreSpecificDefaultLibraries);
             Flag(a, ForceUndefineSymbolReferences, "-Wl,-u--undefined=");

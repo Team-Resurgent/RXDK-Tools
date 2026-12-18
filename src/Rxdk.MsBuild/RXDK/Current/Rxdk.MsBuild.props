@@ -164,6 +164,10 @@
                  TemplateSrc project that links libcompat for the exact syntax. Every RXDK-Samples
                  manifest already lists libcompat[d].lib in "libraries" for this reason, carried over
                  from the old engine's XdkLink.IsWholeArchiveLib opt-in. -->
+            <!-- Drop unreferenced code and data (the linker's gc-sections) in release configurations,
+                 as the XDK's OPT:REF; lld's MinGW default keeps it all. -->
+            <GcSections Condition="'$(UseDebugLibraries)' != 'true'">true</GcSections>
+            <GcSections Condition="'$(UseDebugLibraries)' == 'true'">false</GcSections>
             <AdditionalOptions>-rtlib=compiler-rt</AdditionalOptions>
             <AdditionalOptions Condition="'$(ConfigurationType)' == 'DynamicLibrary'">-rtlib=compiler-rt -shared -Wl,--dynamicbase -Wl,--kill-at</AdditionalOptions>
         </Link>

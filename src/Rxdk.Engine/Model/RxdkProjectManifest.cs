@@ -207,6 +207,15 @@ public sealed class RxdkProjectManifest
     public bool? Incremental { get; set; }
 
     /// <summary>
+    /// Drop unreferenced code and data at link time (-Wl,--gc-sections). Omitted = on in release
+    /// configurations and off in Debug, as the XDK's /OPT:REF: the SDK libraries are built one
+    /// section per function and variable, and the link keeps only what the title reaches from its
+    /// entry point, exports and -include symbols, with each function's exception tables. true or
+    /// false sets it for every configuration; it can also be set per configuration.
+    /// </summary>
+    public bool? GcSections { get; set; }
+
+    /// <summary>
     /// Per-configuration overrides keyed by config name (e.g. "Debug", "Release"). When present the
     /// build resolves one configuration via <see cref="ResolveConfiguration"/>: the chosen config's
     /// fields win, falling back to this (top-level) manifest for anything the config omits. A flat
@@ -268,6 +277,7 @@ public sealed class RxdkProjectManifest
             Exceptions = over.Exceptions ?? Exceptions,
             Builtins = over.Builtins ?? Builtins,
             Incremental = over.Incremental ?? Incremental,
+            GcSections = over.GcSections ?? GcSections,
             // Resolved: no nested configurations remain.
             Configurations = null,
             DefaultConfiguration = null,
