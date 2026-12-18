@@ -29,9 +29,9 @@ namespace Rxdk.MsBuild.Tasks
             public string Combined => StdOut + StdErr;
         }
 
-        // Backslash-doubler for zig/clang response files. Reproduced verbatim from
+        // Backslash-doubler for clang response files. Reproduced verbatim from
         // Microsoft.Build.CPPTasks.VCToolTask.FindBackSlashInPath (the field the previous
-        // TrackedVCToolTask-based tasks called). clang/zig treat '\' as an escape inside a
+        // TrackedVCToolTask-based tasks called). clang treats '\' as an escape inside a
         // response file, so every path separator must be doubled: Replace(text, "\\\\").
         protected static readonly Regex FindBackSlashInPath = new Regex(
             "(?<=[^\\\\])\\\\(?=[^\\\\\\\"\\s])|(\\\\(?=[^\\\"]))|((?<=[^\\\\][\\\\])\\\\(?=[\\\"]))",
@@ -45,6 +45,27 @@ namespace Rxdk.MsBuild.Tasks
         /// </summary>
         public string GetRXDKRoot()
         {
+            var chosen = ChosenRoot();
+            if (chosen != null)
+                return chosen;
+
+            var fallback = DefaultRoot();
+            if (Directory.Exists(fallback))
+                return fallback;
+
+            Log.LogError("RXDK is not installed. Open the RXDK tool window and run Complete Setup (or set the RXDK environment variable).");
+            return null;
+        }
+
+        /// <summary>
+        /// The RXDK install root without checking that it exists or logging (the same order as
+        /// <see cref="GetRXDKRoot"/> and Rxdk.Engine's RxdkPaths.RxdkDataRoot).
+        /// </summary>
+        protected static string DataRoot() => ChosenRoot() ?? DefaultRoot();
+
+        /// <summary>The RXDK override, else the standalone installer's recorded path, else null.</summary>
+        private static string ChosenRoot()
+        {
             var root = Environment.GetEnvironmentVariable("RXDK");
             if (!string.IsNullOrEmpty(root))
                 return root.Trim();
@@ -52,18 +73,15 @@ namespace Rxdk.MsBuild.Tasks
             // A custom install path chosen in the standalone installer, recorded in the registry.
             // Plain-VSIX installs never write it, so they fall through to ProgramData as before.
             var reg = RegistryInstallPath();
-            if (!string.IsNullOrEmpty(reg))
-                return reg;
+            return string.IsNullOrEmpty(reg) ? null : reg;
+        }
 
+        private static string DefaultRoot()
+        {
             var programData = Environment.GetEnvironmentVariable("ProgramData");
             if (string.IsNullOrEmpty(programData))
                 programData = @"C:\ProgramData";
-            var fallback = Path.Combine(programData, "RXDK");
-            if (Directory.Exists(fallback))
-                return fallback;
-
-            Log.LogError("RXDK is not installed. Open the RXDK tool window and run Complete Setup (or set the RXDK environment variable).");
-            return null;
+            return Path.Combine(programData, "RXDK");
         }
 
         /// <summary>
@@ -114,14 +132,11 @@ namespace Rxdk.MsBuild.Tasks
         /// <paramref name="useResponseFile"/> is set, the switch args in
         /// <paramref name="args"/> are written to a temp ASCII .rsp file (with every backslash
         /// DOUBLED, per <see cref="FindBackSlashInPath"/>) and the tool is invoked as
-        /// "<paramref name="leadingArgs"/> @rspfile" -- the zig sub-tool token ("cc"/"ar") is
-        /// passed via <paramref name="leadingArgs"/> so it stays on the real command line (a
-        /// response file is only processed once the sub-tool is named). Otherwise
+        /// "@rspfile" (clang and llvm-ar take everything from it). Otherwise
         /// <paramref name="args"/> are quoted onto the command line directly (host tools).
         /// </summary>
         protected ProcResult Run(string exe, IEnumerable<string> args, string workingDir = null,
-                                 bool useResponseFile = false, IEnumerable<string> leadingArgs = null,
-                                 bool doubleBackslashes = true)
+                                 bool useResponseFile = false, bool doubleBackslashes = true)
         {
             string cmdLine;
             string rspPath = null;
@@ -131,7 +146,7 @@ namespace Rxdk.MsBuild.Tasks
                 {
                     // The switch args are pre-formatted response-file chunks (already quoted
                     // where needed); join and (for clang/lld) double every backslash so they do
-                    // not treat path separators as escapes. llvm-ar (zig ar) does not escape
+                    // not treat path separators as escapes. llvm-ar does not escape
                     // backslashes, so its caller opts out -- matching the previous tasks, where
                     // only RxdkCompile/RxdkLink override the response-file writer to double them.
                     var rsp = string.Join(" ", args);
@@ -140,14 +155,7 @@ namespace Rxdk.MsBuild.Tasks
                     rspPath = Path.GetTempFileName();
                     File.WriteAllText(rspPath, rsp, new ASCIIEncoding());
 
-                    var lead = new StringBuilder();
-                    if (leadingArgs != null)
-                        foreach (var l in leadingArgs)
-                        {
-                            if (lead.Length > 0) lead.Append(' ');
-                            lead.Append(l);
-                        }
-                    cmdLine = (lead.Length > 0 ? lead + " " : "") + "@" + Quote(rspPath);
+                    cmdLine = "@" + Quote(rspPath);
                 }
                 else
                 {
@@ -245,8 +253,9 @@ namespace Rxdk.MsBuild.Tasks
         }
 
         // ---- shared response-file / command-line argument builders -----------------------
-        // These produce pre-formatted, pre-quoted chunks. The zig tasks join them into a
-        // response file (Run doubles the backslashes); order of Add* calls == command-line order.
+        // These produce pre-formatted, pre-quoted chunks. The compile/link/lib tasks join them
+        // into a response file (Run doubles the backslashes); order of Add* calls == command-line
+        // order.
 
         protected static void Flag(List<string> a, bool cond, string flag)
         {

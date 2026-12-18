@@ -12,9 +12,15 @@ For now, this isn't included in the VSIX. To use it, copy the `RXDK` folder to h
 C:\Program Files\Microsoft Visual Studio\<your VS version>\Enterprise\MSBuild\Microsoft\VC\v170\Application Type
 ```
 
-Then set the following environment variables:
-- `RXDK` to `C:\ProgramData\RXDK` or wherever you installed RXDK
-- `RXDK_ZIG` to the Zig executable that RXDK installed, i.e. `%LOCALAPPDATA%\RXDK\zig\zig\0.16.0\zig-x86_64-windows-0.16.0\zig.exe`
+It needs the RXDK SDK and the RXDK LLVM toolchain (clang/lld), which the RXDK tool window's
+Complete Setup installs under `C:\ProgramData\RXDK` (`sdk\` and `llvm\xbox-windows-x64\`).
+With that layout no environment variables are needed; these are optional overrides:
+- `RXDK` to the RXDK install root, if it isn't `C:\ProgramData\RXDK` (without it, the standalone
+  installer's recorded path `HKLM\SOFTWARE\TeamResurgent\RXDK\InstallPath` is tried, then
+  `%ProgramData%\RXDK`)
+- `RXDK_LLVM` to the root of an unpacked `xbox-<os>-<arch>` LLVM toolchain (the folder holding
+  `bin\clang.exe`), to use it instead of the managed install under `%RXDK%\llvm` (or
+  `%ProgramData%\RXDK\llvm` when `RXDK` is unset)
 
 Here are some notes if you're planning to work on it:
 - Any modifications to the files won't be picked up by Visual Studio until you restart it
