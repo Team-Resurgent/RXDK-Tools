@@ -176,6 +176,12 @@ public sealed class RxdkProjectManifest
     /// The runtime side is in place either way: libcpp.lib bundles libunwind, which finds the
     /// merged .eh_frame between the markers the link places (and checks) around it. This flag
     /// only decides whether the title's own code may throw.
+    ///
+    /// Off (here or by -fno-exceptions in the compile flags) also compiles the C++ -fcheck-new.
+    /// When no C++ in the title or the library projects it links has exceptions (a C-only title
+    /// too), the title links libcppnothrow[d].lib ahead of libcpp: the XDK's operator new, which
+    /// returns NULL when memory runs out instead of throwing std::bad_alloc, so the exception
+    /// runtime stays out of the title. -fcheck-new keeps the code's own NULL checks after new.
     /// </summary>
     public bool? Exceptions { get; set; }
 
@@ -199,6 +205,15 @@ public sealed class RxdkProjectManifest
     /// force a full recompile + relink on every build.
     /// </summary>
     public bool? Incremental { get; set; }
+
+    /// <summary>
+    /// Drop unreferenced code and data at link time (-Wl,--gc-sections). Omitted = on in release
+    /// configurations and off in Debug, as the XDK's /OPT:REF: the SDK libraries are built one
+    /// section per function and variable, and the link keeps only what the title reaches from its
+    /// entry point, exports and -include symbols, with each function's exception tables. true or
+    /// false sets it for every configuration; it can also be set per configuration.
+    /// </summary>
+    public bool? GcSections { get; set; }
 
     /// <summary>
     /// Per-configuration overrides keyed by config name (e.g. "Debug", "Release"). When present the
@@ -262,6 +277,7 @@ public sealed class RxdkProjectManifest
             Exceptions = over.Exceptions ?? Exceptions,
             Builtins = over.Builtins ?? Builtins,
             Incremental = over.Incremental ?? Incremental,
+            GcSections = over.GcSections ?? GcSections,
             // Resolved: no nested configurations remain.
             Configurations = null,
             DefaultConfiguration = null,

@@ -72,6 +72,12 @@
                   Description="This option when enabled will report unresolved symbol references."
                   Category="Advanced"
                   Switch="Wl,--no-undefined" />
+    <BoolProperty Name="GcSections"
+                  DisplayName="Remove Unreferenced Code and Data"
+                  Description="Drop every function and variable the title never reaches from its entry point, exports and -include symbols, with their exception tables. On by default in release configurations (not Debug); the SDK libraries are built one section per function so the title keeps only what it uses. (--gc-sections)"
+                  Category="General"
+                  Switch="Wl,--gc-sections"
+                  ReverseSwitch="Wl,--no-gc-sections" />
     <BoolProperty Name="OptimizeforMemory"
                   DisplayName="Optimize For Memory Usage"
                   Description="Optimize for memory usage, by rereading the symbol tables as necessary."

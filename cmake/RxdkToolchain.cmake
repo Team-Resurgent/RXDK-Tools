@@ -10,9 +10,15 @@
 # Settings (cache variables):
 #   RXDK_CLI            Rxdk.Cli to use (default: the one next to this file's folder)
 #   RXDK_CXX_STANDARD   C++ standard for -std= (default c++23, as rxdk.project.json)
-#   RXDK_CXX_EXCEPTIONS C++ exceptions (default ON, as rxdk.project.json)
+#   RXDK_CXX_EXCEPTIONS C++ exceptions (default ON, as rxdk.project.json). OFF also links the XDK's
+#                       operator new, which returns NULL when memory runs out, and compiles C++
+#                       -fcheck-new. Set exceptions here, not by -fno-exceptions in a target's own
+#                       options, so the compile and the link agree.
 #   RXDK_BUILTINS       C library functions as compiler builtins (default OFF, as rxdk.project.json
 #                       "builtins"); ON drops -ffreestanding -fno-builtin (hosted: main returns int)
+#   RXDK_GC_SECTIONS    Drop unreferenced code and data at link time. Unset (default): in Release,
+#                       RelWithDebInfo and MinSizeRel, not in Debug, as rxdk.project.json without
+#                       "gcSections"; ON: every configuration; OFF: none
 #   RXDK_TLS_RETRY      Recompile a thread_local translation unit with line tables only when
 #                       full debug info would break its link, as `rxdk build` does (default: on
 #                       for Debug and RelWithDebInfo).
@@ -33,7 +39,7 @@ if(NOT RXDK_CLI)
 endif()
 set(RXDK_CLI "${RXDK_CLI}" CACHE FILEPATH "RXDK engine command line (Rxdk.Cli)")
 # CMake's compiler checks configure their own projects with this file; hand them the settings.
-list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES RXDK_CLI RXDK_CXX_STANDARD RXDK_CXX_EXCEPTIONS RXDK_BUILTINS RXDK_TLS_RETRY)
+list(APPEND CMAKE_TRY_COMPILE_PLATFORM_VARIABLES RXDK_CLI RXDK_CXX_STANDARD RXDK_CXX_EXCEPTIONS RXDK_BUILTINS RXDK_GC_SECTIONS RXDK_TLS_RETRY)
 set(RXDK_CXX_STANDARD "c++23" CACHE STRING "C++ standard (-std=) for Xbox C++ code")
 option(RXDK_CXX_EXCEPTIONS "C++ exceptions in Xbox C++ code" ON)
 option(RXDK_BUILTINS "C library functions as compiler builtins (ON drops -ffreestanding -fno-builtin)" OFF)
@@ -103,6 +109,19 @@ set(CMAKE_CXX_FLAGS_INIT "${_rxdk_cxx_flags}")
 # The link carries debug info when the configuration keeps it, as `rxdk build`.
 set(CMAKE_EXE_LINKER_FLAGS_DEBUG_INIT "--debug")
 set(CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO_INIT "--debug")
+# C++ without exceptions links the XDK's NULL-returning operator new, as `rxdk build` does.
+if(NOT RXDK_CXX_EXCEPTIONS)
+  set(CMAKE_EXE_LINKER_FLAGS_INIT "--no-exceptions")
+endif()
+# The link drops unreferenced code in release configurations, as `rxdk build` does, unless
+# RXDK_GC_SECTIONS says otherwise for all of them.
+if(NOT DEFINED RXDK_GC_SECTIONS OR RXDK_GC_SECTIONS STREQUAL "")
+  string(APPEND CMAKE_EXE_LINKER_FLAGS_RELEASE_INIT " --gc-sections")
+  string(APPEND CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO_INIT " --gc-sections")
+  string(APPEND CMAKE_EXE_LINKER_FLAGS_MINSIZEREL_INIT " --gc-sections")
+elseif(RXDK_GC_SECTIONS)
+  string(APPEND CMAKE_EXE_LINKER_FLAGS_INIT " --gc-sections")
+endif()
 
 # Nothing links without the SDK's startup and libraries, so CMake's compiler checks build a
 # static library instead of an executable.

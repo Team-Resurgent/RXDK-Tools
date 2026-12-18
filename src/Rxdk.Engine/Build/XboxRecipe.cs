@@ -29,6 +29,52 @@ public static class XboxRecipe
         return flags;
     }
 
+    /// <summary>
+    /// Whether C++ sources compile with exceptions: the project setting, unless its own compile
+    /// flags say otherwise (clang takes the last -fexceptions / -fno-exceptions).
+    /// </summary>
+    public static bool CppExceptions(bool exceptions, IEnumerable<string> userFlags)
+    {
+        foreach (var flag in userFlags)
+        {
+            if (flag == "-fexceptions") exceptions = true;
+            else if (flag == "-fno-exceptions") exceptions = false;
+        }
+        return exceptions;
+    }
+
+    /// <summary>
+    /// Whether a title links the XDK's operator new (<see cref="AddNothrowNew"/>): no C++ in the
+    /// title or in the library projects it builds and links compiles with exceptions, so nothing
+    /// can catch std::bad_alloc. A C-only title counts: it links libcpp for the SDK's C++ libraries.
+    /// </summary>
+    public static bool NothrowNewApplies(IEnumerable<Rxdk.Engine.Model.RxdkProjectManifest> projects) =>
+        !projects.Any(p => p.UsesCpp && CppExceptions(p.Exceptions ?? true, p.CompileFlags ?? new()));
+
+    /// <summary>
+    /// A title whose C++ is built without exceptions links libcppnothrow[d].lib ahead of libcpp:
+    /// the XDK's operator new, which returns NULL when allocation fails, in place of libcpp's,
+    /// whose std::bad_alloc throw links the exception runtime and libunwind into the title for a
+    /// throw nothing can catch. Its C++ is compiled -fcheck-new to match (see ComposeCompileArgs).
+    /// Inserts the lib in front of the first libcpp[d].lib in <paramref name="linkLibs"/>, with
+    /// the same Debug suffix, when that lib exists next to it.
+    /// </summary>
+    public static void AddNothrowNew(List<string> linkLibs)
+    {
+        for (var i = 0; i < linkLibs.Count; i++)
+        {
+            var stem = Path.GetFileNameWithoutExtension(linkLibs[i]);
+            if (!stem.Equals("libcpp", StringComparison.OrdinalIgnoreCase) &&
+                !stem.Equals("libcppd", StringComparison.OrdinalIgnoreCase))
+                continue;
+            var nothrow = Path.Combine(Path.GetDirectoryName(linkLibs[i]) ?? "",
+                                       "libcppnothrow" + stem.Substring("libcpp".Length) + ".lib");
+            if (File.Exists(nothrow))
+                linkLibs.Insert(i, nothrow);
+            return;
+        }
+    }
+
     /// <summary>The library arguments for a title's link, in order, and its entry point.</summary>
     public sealed record LinkPlan(List<string> LibraryArgs, string Entry);
 

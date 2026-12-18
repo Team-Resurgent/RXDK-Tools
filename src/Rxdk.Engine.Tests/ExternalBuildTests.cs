@@ -71,6 +71,63 @@ public sealed class ExternalBuildTests : IDisposable
     }
 
     [Fact]
+    public void CompileFlags_CheckNew_OnlyForCxxWithoutExceptions()
+    {
+        var tc = Toolchain.Llvm(_dir);
+        Assert.Contains("-fcheck-new", XboxRecipe.CompileFlags(tc, isCpp: true, "c++23", exceptions: false));
+        Assert.DoesNotContain("-fcheck-new", XboxRecipe.CompileFlags(tc, isCpp: true, "c++23", exceptions: true));
+        Assert.DoesNotContain("-fcheck-new", XboxRecipe.CompileFlags(tc, isCpp: false, "c++23", exceptions: false));
+    }
+
+    [Theory]
+    [InlineData(true, new string[0], true)]
+    [InlineData(false, new string[0], false)]
+    [InlineData(true, new[] { "-O2", "-fno-exceptions" }, false)]
+    [InlineData(false, new[] { "-fexceptions" }, true)]
+    [InlineData(true, new[] { "-fno-exceptions", "-fexceptions" }, true)]
+    public void CppExceptions_LastFlagWins(bool setting, string[] flags, bool expected) =>
+        Assert.Equal(expected, XboxRecipe.CppExceptions(setting, flags));
+
+    [Theory]
+    [InlineData("libcpp.lib", "libcppnothrow.lib")]
+    [InlineData("libcppd.lib", "libcppnothrowd.lib")]
+    public void AddNothrowNew_GoesAheadOfLibcpp(string libcpp, string nothrow)
+    {
+        var c = Lib("libc.lib");
+        var cpp = Lib(libcpp);
+        var nt = Lib(nothrow);
+        var libs = new List<string> { c, cpp };
+        XboxRecipe.AddNothrowNew(libs);
+        Assert.Equal(new[] { c, nt, cpp }, libs);
+    }
+
+    [Fact]
+    public void AddNothrowNew_LeavesTheLinkAloneWithoutTheLib()
+    {
+        var cpp = Lib("libcpp.lib");
+        var libs = new List<string> { cpp };
+        XboxRecipe.AddNothrowNew(libs);
+        Assert.Equal(new[] { cpp }, libs);
+    }
+
+    [Fact]
+    public void NothrowNew_OnlyWhenNoCxxAnywhereHasExceptions()
+    {
+        static Rxdk.Engine.Model.RxdkProjectManifest P(string source, bool? exceptions, params string[] flags) =>
+            new() { Sources = new() { source }, Exceptions = exceptions, CompileFlags = flags.ToList() };
+
+        Assert.True(XboxRecipe.NothrowNewApplies(new[] { P("main.c", null) }));                // C-only title
+        Assert.True(XboxRecipe.NothrowNewApplies(new[] { P("main.cpp", false) }));
+        Assert.True(XboxRecipe.NothrowNewApplies(new[] { P("main.cpp", null, "-fno-exceptions") }));
+        Assert.False(XboxRecipe.NothrowNewApplies(new[] { P("main.cpp", null) }));             // default: on
+        Assert.False(XboxRecipe.NothrowNewApplies(new[] { P("main.cpp", false, "-fexceptions") }));
+        // A referenced library project with exceptions keeps the throwing new for the title.
+        Assert.False(XboxRecipe.NothrowNewApplies(new[] { P("lib.cpp", true), P("main.cpp", false) }));
+        // A C-only library project has no say.
+        Assert.True(XboxRecipe.NothrowNewApplies(new[] { P("lib.c", true), P("main.cpp", false) }));
+    }
+
+    [Fact]
     public void HostedMainHint_OnlyForAHostedCompileThatFailedOnMain()
     {
         const string mainError = "x.cpp:147:1: error: 'main' must return 'int'";

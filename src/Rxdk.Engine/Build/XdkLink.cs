@@ -34,7 +34,8 @@ public static class XdkLink
         string entry = "start",
         bool debugInfo = true,
         Action<string>? log = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool gcSections = true)
     {
         var args = new List<string>(tc.LinkSubcommand());
 
@@ -77,6 +78,11 @@ public static class XdkLink
             "-O0",
         });
         if (debugInfo) args.Add("-g");
+        // Drop what the title never reaches (lld's MinGW default is -opt:noref, keep everything);
+        // callers turn it on for release configurations. The SDK libraries put each function and
+        // variable in its own section, its exception tables tied to it, so the link keeps only the
+        // code the title uses.
+        if (gcSections) args.Add("-Wl,--gc-sections");
         // Runtime lib: zig pulls its bundled compiler-rt; the LLVM fork ships none, so it links
         // -fuse-ld=lld and takes any builtins from the explicit SDK libs (see Toolchain).
         args.AddRange(tc.LinkRuntimeArgs());
