@@ -305,6 +305,66 @@ ___rxdk_eh_frame_end_requires_rxdk_tools_1_3_6:
         <WriteLinesToFile Overwrite="true" Encoding="Unicode" File="$(TLogLocation)\ClCompile.write.1.tlog" Lines="@(ClCompile->'^%(Fullpath)','|');$(ClCompileUpToDateFile)" />
     </Target>
 
+    <!-- *******************************************************************************************
+        Operator new for titles built without C++ exceptions
+       ******************************************************************************************* -->
+
+    <!-- libcpp's operator new throws std::bad_alloc, which links __cxa_throw, the personality
+         routine and libunwind into every title that calls new, even one built without exceptions,
+         where the throw can only end in std::terminate. When no C++ source of the project is
+         compiled with exceptions (a C-only title too: it links libcpp for the SDK's C++ libraries),
+         the project instead links libcppnothrow[d].lib ahead of libcpp: the XDK's operator new,
+         which returns NULL when allocation fails. Its C++ sources are then compiled -fcheck-new, or
+         clang would assume new never returns NULL and drop the code's own NULL checks. A project
+         with exceptions in any C++ source is left exactly as it was. Only this project's sources
+         count: a title that links a library built with exceptions, which catches std::bad_alloc,
+         sets $(RxdkNothrowNew) to false to keep the throwing operator new ($(RxdkNothrowNew) true
+         or false overrides the choice either way). -->
+    <Target Name="RxdkSelectOperatorNew"
+            BeforeTargets="ClCompile"
+            Condition="'$(DesignTimeBuild)' != 'true'">
+        <ItemGroup>
+            <_RxdkCxxSource Include="@(ClCompile)"
+                            Condition="'%(ClCompile.ExcludedFromBuild)' != 'true' and ('%(ClCompile.CompileAs)' == 'CompileAsCpp' or (('%(ClCompile.CompileAs)' == 'Default' or '%(ClCompile.CompileAs)' == '') and '%(ClCompile.Extension)' != '.c'))">
+                <!-- clang takes the last of -fexceptions/-fno-exceptions, and AdditionalOptions
+                     follow the ExceptionHandling switch on the compile line. -->
+                <_RxdkNoEh>$([System.String]::Copy('%(ClCompile.AdditionalOptions)').LastIndexOf('-fno-exceptions'))</_RxdkNoEh>
+                <_RxdkEh>$([System.String]::Copy('%(ClCompile.AdditionalOptions)').LastIndexOf('-fexceptions'))</_RxdkEh>
+            </_RxdkCxxSource>
+        </ItemGroup>
+        <!-- Only with C++ sources: batching over no items would compare empty metadata as numbers. -->
+        <ItemGroup Condition="'@(_RxdkCxxSource)' != ''">
+            <_RxdkCxxSourceWithEh Include="@(_RxdkCxxSource)"
+                                  Condition="%(_RxdkCxxSource._RxdkEh) &gt; %(_RxdkCxxSource._RxdkNoEh) or (%(_RxdkCxxSource._RxdkNoEh) == -1 and '%(_RxdkCxxSource.ExceptionHandling)' != 'Disabled' and '%(_RxdkCxxSource.ExceptionHandling)' != 'false')" />
+        </ItemGroup>
+
+        <PropertyGroup>
+            <_RxdkNothrowNew>$(RxdkNothrowNew)</_RxdkNothrowNew>
+            <_RxdkNothrowNew Condition="'$(_RxdkNothrowNew)' == '' and '@(_RxdkCxxSourceWithEh)' == ''">true</_RxdkNothrowNew>
+        </PropertyGroup>
+
+        <ItemGroup Condition="'$(_RxdkNothrowNew)' == 'true'">
+            <ClCompile Condition="'%(ClCompile.CompileAs)' == 'CompileAsCpp' or (('%(ClCompile.CompileAs)' == 'Default' or '%(ClCompile.CompileAs)' == '') and '%(ClCompile.Extension)' != '.c')">
+                <AdditionalOptions>%(ClCompile.AdditionalOptions) -fcheck-new</AdditionalOptions>
+            </ClCompile>
+        </ItemGroup>
+
+        <ItemGroup>
+            <_RxdkCxxSource Remove="@(_RxdkCxxSource)" />
+            <_RxdkCxxSourceWithEh Remove="@(_RxdkCxxSourceWithEh)" />
+        </ItemGroup>
+    </Target>
+
+    <Target Name="RxdkLinkOperatorNew"
+            BeforeTargets="Link"
+            DependsOnTargets="RxdkSelectOperatorNew">
+        <ItemGroup Condition="'$(_RxdkNothrowNew)' == 'true'">
+            <Link>
+                <LibraryDependencies>libcppnothrow$(D);%(Link.LibraryDependencies)</LibraryDependencies>
+            </Link>
+        </ItemGroup>
+    </Target>
+
     <Target Name="Link"   
             Inputs="
                 @(Link);

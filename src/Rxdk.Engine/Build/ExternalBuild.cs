@@ -94,14 +94,18 @@ public static class ExternalBuild
     /// <summary>
     /// Links a title: <see cref="XboxRecipe.PlanLink"/> orders the libraries and picks the entry
     /// point, and <see cref="XdkLink.LinkAsync"/> links, both exactly as <c>rxdk build</c> does.
+    /// <paramref name="cppExceptions"/> false is a title whose C++ is built without exceptions: it
+    /// links the XDK's NULL-returning operator new (<see cref="XboxRecipe.AddNothrowNew"/>).
     /// </summary>
     public static Task<ProcessResult> LinkAsync(
         Toolchain tc, LinkInputs inputs, IReadOnlyList<string> extraLibDirs, string outExe,
-        bool debugInfo, bool isDxt, Action<string>? log, CancellationToken ct)
+        bool debugInfo, bool isDxt, Action<string>? log, CancellationToken ct, bool cppExceptions = true)
     {
         var searchDirs = new List<string> { SdkLayout.GetSdkLibDir() };
         searchDirs.AddRange(extraLibDirs);
         var plan = XboxRecipe.PlanLink(inputs.SdkLibraries, inputs.UserLibraries, searchDirs, isDxt);
+        if (!cppExceptions)
+            XboxRecipe.AddNothrowNew(plan.LibraryArgs);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outExe))!);
         return XdkLink.LinkAsync(tc, inputs.Objects, plan.LibraryArgs, outExe, plan.Entry, debugInfo, log, ct);
     }

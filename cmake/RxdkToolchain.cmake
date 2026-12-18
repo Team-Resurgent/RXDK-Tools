@@ -10,7 +10,10 @@
 # Settings (cache variables):
 #   RXDK_CLI            Rxdk.Cli to use (default: the one next to this file's folder)
 #   RXDK_CXX_STANDARD   C++ standard for -std= (default c++23, as rxdk.project.json)
-#   RXDK_CXX_EXCEPTIONS C++ exceptions (default ON, as rxdk.project.json)
+#   RXDK_CXX_EXCEPTIONS C++ exceptions (default ON, as rxdk.project.json). OFF also links the XDK's
+#                       operator new, which returns NULL when memory runs out, and compiles C++
+#                       -fcheck-new. Set exceptions here, not by -fno-exceptions in a target's own
+#                       options, so the compile and the link agree.
 #   RXDK_BUILTINS       C library functions as compiler builtins (default OFF, as rxdk.project.json
 #                       "builtins"); ON drops -ffreestanding -fno-builtin (hosted: main returns int)
 #   RXDK_TLS_RETRY      Recompile a thread_local translation unit with line tables only when
@@ -103,6 +106,10 @@ set(CMAKE_CXX_FLAGS_INIT "${_rxdk_cxx_flags}")
 # The link carries debug info when the configuration keeps it, as `rxdk build`.
 set(CMAKE_EXE_LINKER_FLAGS_DEBUG_INIT "--debug")
 set(CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO_INIT "--debug")
+# C++ without exceptions links the XDK's NULL-returning operator new, as `rxdk build` does.
+if(NOT RXDK_CXX_EXCEPTIONS)
+  set(CMAKE_EXE_LINKER_FLAGS_INIT "--no-exceptions")
+endif()
 
 # Nothing links without the SDK's startup and libraries, so CMake's compiler checks build a
 # static library instead of an executable.

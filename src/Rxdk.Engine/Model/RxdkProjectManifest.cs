@@ -176,6 +176,12 @@ public sealed class RxdkProjectManifest
     /// The runtime side is in place either way: libcpp.lib bundles libunwind, which finds the
     /// merged .eh_frame between the markers the link places (and checks) around it. This flag
     /// only decides whether the title's own code may throw.
+    ///
+    /// Off (here or by -fno-exceptions in the compile flags) also compiles the C++ -fcheck-new.
+    /// When no C++ in the title or the library projects it links has exceptions (a C-only title
+    /// too), the title links libcppnothrow[d].lib ahead of libcpp: the XDK's operator new, which
+    /// returns NULL when memory runs out instead of throwing std::bad_alloc, so the exception
+    /// runtime stays out of the title. -fcheck-new keeps the code's own NULL checks after new.
     /// </summary>
     public bool? Exceptions { get; set; }
 

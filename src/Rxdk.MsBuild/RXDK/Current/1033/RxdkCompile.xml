@@ -131,7 +131,7 @@
                   Category="Code Generation" />
     <EnumProperty Name="ExceptionHandling"
                   DisplayName="Enable C++ Exceptions"
-                  Description="C++ exception support for C++ sources. On by default: the RXDK C++ runtime supports real exceptions on the console. Turn it off for a title that never throws, to drop the exception tables.     (fexceptions, fno-exceptions)"
+                  Description="C++ exception support for C++ sources. On by default: the RXDK C++ runtime supports real exceptions on the console. Turn it off for a title that never throws, to drop the exception tables. With it off in every C++ source, the title also links the XDK's operator new, which returns NULL when memory runs out, in place of the throwing one, and its C++ compiles -fcheck-new.     (fexceptions, fno-exceptions)"
                   Category="Code Generation">
         <EnumValue Name="Enabled" DisplayName="Yes (-fexceptions)" />
         <EnumValue Name="Disabled" DisplayName="No (-fno-exceptions)" />

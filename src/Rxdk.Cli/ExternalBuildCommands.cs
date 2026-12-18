@@ -15,7 +15,7 @@ static class ExternalBuildCommands
         Console.Error.WriteLine("  compile-args --lang c|c++ [--cpp-std <std>] [--no-exceptions] [--builtins]   Print the compile flags, one per line");
         Console.Error.WriteLine("  compile-args --optimize <mode>   Print only an optimize mode's flags (Debug, ReleaseSafe, ReleaseFast, ReleaseSmall)");
         Console.Error.WriteLine("  compile-launch -- <compiler> <args...>   Compile, retrying a thread_local TU with line tables only (as rxdk build)");
-        Console.Error.WriteLine("  link-exe -o <exe> [--debug] [--dxt] [--lib-dir <dir>]... <objects, libraries, @rsp>...   Link a title");
+        Console.Error.WriteLine("  link-exe -o <exe> [--debug] [--dxt] [--no-exceptions] [--lib-dir <dir>]... <objects, libraries, @rsp>...   Link a title");
         Console.Error.WriteLine("  make-xbe --exe <exe> [--image-build <json>] [--title-name <n>] [--title-id <id>] [--stack <bytes>]   Build the .xbe next to the .exe");
         Console.Error.WriteLine("  make-iso --xbe <xbe> --name <n> --out-dir <dir> [--project-root <dir>] [--deploy <path[=dest]>]...   Pack an XISO");
     }
@@ -96,7 +96,7 @@ static class ExternalBuildCommands
     public static async Task<int> LinkExe(string[] argv)
     {
         string? output = null;
-        bool debug = false, dxt = false;
+        bool debug = false, dxt = false, noExceptions = false;
         var libDirs = new List<string>();
         var inputs = new List<string>();
         var args = ExternalBuild.ExpandResponseFiles(argv);
@@ -107,6 +107,8 @@ static class ExternalBuildCommands
                 case "-o" when i + 1 < args.Count: output = args[++i]; break;
                 case "--debug": debug = true; break;
                 case "--dxt": dxt = true; break;
+                // The title's C++ is built without exceptions (compile-args --no-exceptions).
+                case "--no-exceptions": noExceptions = true; break;
                 case "--lib-dir" when i + 1 < args.Count: libDirs.Add(args[++i]); break;
                 default: inputs.Add(args[i]); break;
             }
@@ -120,7 +122,8 @@ static class ExternalBuildCommands
         {
             var tc = await Toolchain.ResolveAsync();
             var classified = ExternalBuild.ClassifyLinkInputs(inputs);
-            var r = await ExternalBuild.LinkAsync(tc, classified, libDirs, output, debug, dxt, Console.WriteLine, CancellationToken.None);
+            var r = await ExternalBuild.LinkAsync(tc, classified, libDirs, output, debug, dxt, Console.WriteLine,
+                                                  CancellationToken.None, cppExceptions: !noExceptions);
             if (!r.Success) Console.Error.WriteLine($"link-exe: link failed (exit {r.ExitCode})");
             return r.Success ? 0 : 1;
         }

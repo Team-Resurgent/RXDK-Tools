@@ -191,6 +191,11 @@ public static class XboxBuild
             toolArgs.AddRange(tc.CompileSubcommand(true));
             toolArgs.AddRange(new[] { $"-std={cppStandard}", "-nostdinc++",
                                       exceptions ? "-fexceptions" : "-fno-exceptions", "-frtti" });
+            // Without exceptions the title links the XDK's operator new, which returns NULL on
+            // failure (XboxRecipe.AddNothrowNew): tell clang so, or it assumes new never returns
+            // NULL, drops the code's NULL checks and runs constructors on NULL.
+            if (!XboxRecipe.CppExceptions(exceptions, userFlags))
+                toolArgs.Add("-fcheck-new");
             // Ported XDK-era C++ predates C++17 and still uses std::auto_ptr (removed in C++17,
             // which -std=c++23 selects). libc++ keeps the implementation behind this macro, so
             // opt legacy titles back in rather than forcing them off a modern standard.
@@ -932,6 +937,9 @@ public static class XboxBuild
             var plan = XboxRecipe.PlanLink(libNames, userLibs, libSearchDirs, isDxt);
             var entry = plan.Entry;
             var linkLibs = plan.LibraryArgs;
+            // Nothing in the title can catch std::bad_alloc: link the XDK's NULL-returning operator new.
+            if (XboxRecipe.NothrowNewApplies(depOrder.Select(d => ReadManifest(d)).Append(manifest)))
+                XboxRecipe.AddNothrowNew(linkLibs);
 
             // Incremental link/package skip: when no object was recompiled, the final product
             // (ISO, or the XBE when createIso=false, or the DXT) may already be current. It is stale
