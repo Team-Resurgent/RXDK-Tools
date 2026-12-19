@@ -2,8 +2,8 @@ namespace Rxdk.Engine.Build;
 
 /// <summary>
 /// Build type selector. C# port of RXDK-VSCode optimizeMode.ts. The names (Debug / ReleaseSafe /
-/// ReleaseFast / ReleaseSmall) are public config values and date from the original Zig-based
-/// toolchain; each maps to a set of raw clang flags (<see cref="OptimizeMode.CompileFlags"/>)
+/// ReleaseFast / ReleaseSmall) are public config values (kept for compatibility with existing
+/// project files); each maps to a set of raw clang flags (<see cref="OptimizeMode.CompileFlags"/>)
 /// passed on every per-file clang/clang++ compile.
 /// </summary>
 public enum RxdkOptimizeMode

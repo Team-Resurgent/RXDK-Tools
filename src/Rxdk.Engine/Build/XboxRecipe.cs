@@ -142,10 +142,9 @@ public static class XboxRecipe
         // carries copies of libc's picolibc fabs/sqrt/sin/cos/rem_pio2/... objects (plus the MSVC
         // __alldiv helpers). Defining them first means libc's identical copies are never pulled --
         // when libcompat trailed libc, a pull of libc's copy (e.g. rem_pio2 via a trig call)
-        // duplicate-symbol'd against the whole-archived version and failed the link. (libcompat
-        // was made to beat the per-symbol COMDAT copies in zig's bundled compiler-rt -- an SSE2
-        // memmove that faults on a PIII, an x87 fabs that corrupted the FPU stack; the LLVM
-        // compiler-rt builtins archive linked today defines none of these symbols.)
+        // duplicate-symbol'd against the whole-archived version and failed the link. (The
+        // LLVM compiler-rt builtins archive linked today defines none of libcompat's symbols,
+        // so there is no COMDAT tie-break to win.)
         foreach (var wa in wholeArchiveLibs)
         {
             linkLibs.Add("-Wl,--whole-archive");

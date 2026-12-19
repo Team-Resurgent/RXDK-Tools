@@ -9,10 +9,9 @@ namespace Rxdk.Engine.Build;
 /// with the compiler-rt builtins archive and an explicit entry.
 /// libcompat[d].lib is like any other "Additional Dependencies" entry -- the project must name
 /// it explicitly (it is NOT auto-injected) -- except it is force-linked whole-archive, since a
-/// normal link only pulls in symbols something else already references. That rule dates from
-/// zig, whose bundled compiler-rt carried its own fabs/memmove/... that libcompat had to win a
-/// COMDAT tie-break against; the LLVM builtins archive linked today defines none of them (see
-/// XboxRecipe's link-order comment for why libcompat still goes first).
+/// normal link only pulls in symbols something else already references. The LLVM builtins archive defines
+/// none of libcompat's symbols (see XboxRecipe's link-order comment for why libcompat still
+/// goes first).
 /// </summary>
 public static class XdkLink
 {

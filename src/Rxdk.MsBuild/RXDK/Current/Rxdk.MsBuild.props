@@ -157,8 +157,7 @@
                  decision, not a toolset default. libcompat carries copies of libc's picolibc math
                  objects (fabs/sqrt/floor/exp/log/...) and the MSVC 64-bit division helpers
                  (_alldiv/_aulldiv/...); it is built from the "libcompat" list in RXDK-Libs'
-                 build/sdk/sdk.json. It dates from the Zig toolchain, where it had to win a COMDAT
-                 tie-break against Zig's bundled compiler-rt; the LLVM builtins archive linked today
+                 build/sdk/sdk.json. The LLVM builtins archive linked today
                  defines none of these symbols. A project that links it wraps it in a linker
                  whole-archive/no-whole-archive pair via its own AdditionalOptions (appending to, not
                  replacing, %(Link.AdditionalOptions) so this file's own -rtlib flag survives): a plain
