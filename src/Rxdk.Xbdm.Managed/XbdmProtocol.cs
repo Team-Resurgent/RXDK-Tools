@@ -336,6 +336,23 @@ internal sealed class XbdmProtocolSession : IDisposable
         return (XbdmProtocol.HResultFromStatusLine(line), line);
     }
 
+    /// <summary>Writes a command line and returns at once; the caller reads the answer (ReceiveLine / ReceiveBinary).</summary>
+    public void SendCommandNoReply(string command)
+    {
+        PrepareForCommand();
+
+        var payload = Encoding.ASCII.GetBytes(command + "\r\n");
+        try
+        {
+            _stream.Write(payload, 0, payload.Length);
+            _stream.Flush();
+        }
+        catch (IOException ex)
+        {
+            throw XbdmException.FromHResult(ex.Message, XbdmHResults.ConnectionLost);
+        }
+    }
+
     private string ReceiveStatusLine()
     {
         for (var attempt = 0; attempt < 8; attempt++)

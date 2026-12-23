@@ -439,6 +439,65 @@ public sealed class ManagedXbdmConnection : IXbdmConnection
         _sci.UseSharedConnection(enable);
     }
 
+    // --- Raw conversation: for plugins that speak their own commands over xbdm (netiso!, fps!, trainer!) ---
+
+    /// <summary>
+    /// Sends a command and returns its status line; when the status is a multi-line response (202), also
+    /// the lines that follow, up to the terminating ".". Does not throw for an error status: look at
+    /// <see cref="XbdmReply.HResult"/>.
+    /// </summary>
+    public XbdmReply SendCommandMulti(string command)
+    {
+        var (hr, line) = _session.SendCommandRaw(command);
+        var lines = hr == XbdmHResults.Multiresponse ? _session.ReadMultiresponse() : Array.Empty<string>();
+        return new XbdmReply(hr, line, lines);
+    }
+
+    /// <summary>Writes a command line and does not read the answer (screenshot, commands that restart the console).</summary>
+    public void SendCommandNoReply(string command) => _session.SendCommandNoReply(command);
+
+    /// <summary>The next line of the answer (without CR LF).</summary>
+    public string ReceiveLine() => _session.ReceiveLine();
+
+    /// <summary>Exactly <paramref name="count"/> bytes of a binary answer.</summary>
+    public byte[] ReceiveBytes(int count)
+    {
+        var data = new byte[count];
+        _session.ReceiveBinary(data);
+        return data;
+    }
+
+    /// <summary>A whole file from the console in memory, or null if it is not there.</summary>
+    public byte[]? TryGetFileBytes(string wirePath)
+    {
+        var (hr, _) = _session.SendCommandRaw($"GETFILE NAME=\"{wirePath}\"");
+        if (!XbdmProtocol.IsCommandSuccess(hr))
+            return null;
+
+        var size = _session.ReceiveUInt32();
+        _session.BeginPendingBinary(size);
+        var data = new byte[size];
+        _session.ReceiveBinary(data);
+        return data;
+    }
+
+    /// <summary>
+    /// A command that takes a binary body (a 204 "send binary" answer first): sends the command, the data, and
+    /// returns the final status line. Throws if the console does not ask for the data.
+    /// </summary>
+    public string SendCommandWithBinary(string command, ReadOnlySpan<byte> data)
+    {
+        var (hr, line) = _session.SendCommandRaw(command);
+        if (hr != XbdmHResults.ReadyForBin)
+            throw XbdmException.FromHResult($"{command.Split(' ')[0]} refused", hr, line);
+
+        _session.SendBinary(data);
+        return _session.ReceiveLine();
+    }
+
+    /// <summary>The read timeout of this conversation (a long-running plugin command may need more).</summary>
+    public void SetReadTimeout(TimeSpan timeout) => _session.SetReadTimeout(timeout);
+
     /// <summary>Used by the shell extension native bridge.</summary>
     public (int HResult, string Line) TrySendCommandRaw(string command) => _session.SendCommandRaw(command);
 

@@ -147,6 +147,18 @@ public sealed class XbdmConnection : IDisposable
             managed.SetConversationTimeout(timeout);
     }
 
+    // Raw conversation (managed connection only): see ManagedXbdmConnection.
+    private ManagedXbdmConnection Managed =>
+        _inner as ManagedXbdmConnection ?? throw new NotSupportedException("Raw commands require the managed XBDM connection.");
+
+    public XbdmReply SendCommandMulti(string command) => Managed.SendCommandMulti(command);
+    public void SendCommandNoReply(string command) => Managed.SendCommandNoReply(command);
+    public string ReceiveLine() => Managed.ReceiveLine();
+    public byte[] ReceiveBytes(int count) => Managed.ReceiveBytes(count);
+    public byte[]? TryGetFileBytes(string wirePath) => Managed.TryGetFileBytes(wirePath);
+    public string SendCommandWithBinary(string command, ReadOnlySpan<byte> data) => Managed.SendCommandWithBinary(command, data);
+    public void SetReadTimeout(TimeSpan timeout) => Managed.SetReadTimeout(timeout);
+
     public (int HResult, string Line) TrySendCommandRaw(string command)
     {
         if (_inner is ManagedXbdmConnection managed)
