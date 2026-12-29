@@ -27,18 +27,17 @@ internal sealed class VertexShaderCompiler
 
     public VertexShaderCompiler(List<Diagnostic> diags) => _diags = diags;
 
-    /// <summary>Assemble the token stream (from the parser's Result.Code) to microcode.</summary>
+    /// <summary>Assemble a parsed vertex shader to microcode.</summary>
     /// <param name="optimize">False leaves the plain translation, for the tests to compare against.</param>
-    public List<VsInstruction> Compile(IReadOnlyList<uint> tokens, ShaderKind kind, bool screenSpace, bool stateShader,
-                                       bool optimize = true)
+    public List<VsInstruction> Compile(ParseResult shader, bool optimize = true)
     {
         var ucode = new List<VsInstruction>();
         int pos = 1;                        // skip the version DWORD
-        Translate(tokens, ref pos, ucode);
+        Translate(shader.Code, ref pos, ucode);
 
         // InstructionsToMicrocode: append the fixed screen-space postfix unless
         // this is a screen-space or vertex-state shader.
-        if (!screenSpace && !stateShader)
+        if (!shader.ScreenSpace && !shader.StateShader)
         {
             AppendPostfix(ucode);
         }
@@ -47,7 +46,7 @@ internal sealed class VertexShaderCompiler
         // exactly as the assembler does before it finalizes (postfix is appended
         // with eos=0, then XGOptimizeVertexShader runs, then eos is stamped on the
         // final last instruction).
-        if (optimize) VertexOptimizer.Optimize(ucode, stateShader);
+        if (optimize) VertexOptimizer.Optimize(ucode, shader.Writable);
 
         if (ucode.Count > 136)
             Error("vertex shader exceeds the 136-instruction hardware limit");

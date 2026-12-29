@@ -169,8 +169,7 @@ internal static class VsDisassembler
             string src = new Preprocessor(Array.Empty<string>(), Array.Empty<string>(), diags).Process(path);
             var result = new Parser(src, diags).Parse();
             if (diags.Any(d => d.IsError)) throw new AssemblyException("parse failed");
-            code = new VertexShaderCompiler(diags).Compile(
-                result.Code, result.Kind, result.ScreenSpace, result.StateShader);
+            code = new VertexShaderCompiler(diags).Compile(result);
         }
         return code.Select(Disassemble).ToList();
     }

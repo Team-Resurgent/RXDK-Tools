@@ -35,7 +35,11 @@ internal static partial class VertexOptimizer
     private static readonly bool EnableRenamer =
         Environment.GetEnvironmentVariable("XSASM_NO_OPT") is null;
 
-    public static void Optimize(List<VsInstruction> program, bool stateShader = false,
+    /// <param name="writable">
+    /// The shader can write constants (xvsw or xvss). The hardware runs those one
+    /// vertex at a time, so they stall differently from an ordinary shader.
+    /// </param>
+    public static void Optimize(List<VsInstruction> program, bool writable = false,
                                 bool optimize = true, bool globalOptimize = true)
     {
         bool dbg = Environment.GetEnvironmentVariable("XSASM_DBG_PASSES") is not null;
@@ -54,10 +58,10 @@ internal static partial class VertexOptimizer
             if (dbg) Console.Error.WriteLine($"=== iteration {iter++} ===");
 
             if (optimize)       { PeepholePairOutputMasks(program); Dump("PairOutputMasks"); }
-            if (globalOptimize) { new DeadCodeStripper(stateShader).Run(program); Dump("DeadCode"); }
+            if (globalOptimize) { new DeadCodeStripper(writable).Run(program); Dump("DeadCode"); }
             if (globalOptimize && EnableRenamer) { new Renamer().Run(program); Dump("Renamer"); }
-            if (globalOptimize && EnableReorderer) { new Reorderer(!stateShader).Run(program); Dump("Reorderer"); }
-            if (globalOptimize) { PeepholeOptimize(program, stateShader); Dump("PeepholeOptimize"); }
+            if (globalOptimize && EnableReorderer) { new Reorderer(!writable).Run(program); Dump("Reorderer"); }
+            if (globalOptimize) { PeepholeOptimize(program, writable); Dump("PeepholeOptimize"); }
             if (optimize)       { PeepholePair1(program); Dump("Pair1"); }
             if (globalOptimize) { PeepholePair2(program); Dump("Pair2"); }
 
@@ -619,9 +623,9 @@ internal static partial class VertexOptimizer
         private readonly byte[] _regUsed = new byte[256];
         private readonly byte[] _regLastWritten = new byte[256];
         private byte _anyPRRead;
-        private readonly bool _stateShader;
+        private readonly bool _writable;
 
-        public DeadCodeStripper(bool stateShader) => _stateShader = stateShader;
+        public DeadCodeStripper(bool writable) => _writable = writable;
 
         public void Run(List<VsInstruction> program)
         {
@@ -919,7 +923,7 @@ internal static partial class VertexOptimizer
         {
             Array.Clear(_regUsed);
             Array.Clear(_regLastWritten);
-            if (_stateShader)   // non-plain-vertex: CPU can read const regs afterward
+            if (_writable)   // non-plain-vertex: CPU can read const regs afterward
                 for (int i = REG_C0; i < REG_C0 + 192; i++)
                     _regUsed[i] = 0xf;
             _anyPRRead = 0;
@@ -1233,10 +1237,10 @@ internal static partial class VertexOptimizer
     // PeepholeOptimize (api.cpp:5641): the second operand of an ADD does not
     // stall, so swapping an ADD's A and C is faster when it lowers the modelled
     // stall. Walks the program through the stall sim, adopting each beneficial swap.
-    private static void PeepholeOptimize(List<VsInstruction> program, bool stateShader)
+    private static void PeepholeOptimize(List<VsInstruction> program, bool writable)
     {
         var sim = new VertexStallSim();
-        sim.Initialize(!stateShader, program.Count);
+        sim.Initialize(!writable, program.Count);
         for (int pc = 0; pc < program.Count; pc++)
         {
             VsInstruction pI = program[pc];

@@ -20,18 +20,18 @@ internal sealed class RandomShader
     private static readonly uint[] Masks = { 8, 4, 2, 1, 12, 6, 3, 14, 7, 10, 9, 15, 15 };
 
     private readonly Random _rng;
-    private readonly bool _state;
+    private readonly VertexShaderKind _kind;
     private readonly int _temps;
     private readonly uint[] _written = new uint[13];   // per temp, as a write mask; 12 = oPos
     private bool _a0Loaded;
 
     public readonly List<VsInstruction> Code = new();
 
-    /// <param name="state">A vertex state shader, which writes constants rather than outputs.</param>
-    public RandomShader(int seed, bool state)
+    /// <param name="kind">Decides where results go: outputs, constants, or for a read/write shader both.</param>
+    public RandomShader(int seed, VertexShaderKind kind)
     {
         _rng = new Random(seed);
-        _state = state;
+        _kind = kind;
         _temps = _rng.Next(2, 13);
         int length = _rng.Next(5, 50);
         for (int n = 0; n < length; n++) Code.Add(Operation(_rng.Next(5) == 0));
@@ -114,7 +114,11 @@ internal sealed class RandomShader
     {
         i.Om = unit;
         i.Owm = mask;
-        if (_state) { i.Oc = ConstBase + (uint)_rng.Next(8); i.Cin = 0; }
+        if (_kind == VertexShaderKind.State || (_kind == VertexShaderKind.ReadWrite && OneIn(2)))
+        {
+            i.Oc = ConstBase + (uint)_rng.Next(8);
+            i.Cin = 0;
+        }
         else
         {
             uint o = (uint)_rng.Next(13);

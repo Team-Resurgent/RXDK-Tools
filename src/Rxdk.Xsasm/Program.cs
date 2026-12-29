@@ -139,8 +139,7 @@ if (!dumpTokens)
     {
         // Vertex shader: translate to NV2A microcode and emit a .xvu. Phase 1 --
         // faithful translation (no pairing optimizer yet).
-        var vcode = new VertexShaderCompiler(diags).Compile(
-            result.Code, result.Kind, result.ScreenSpace, result.StateShader);
+        var vcode = new VertexShaderCompiler(diags).Compile(result);
 
         if (diags.Any(d => d.IsError))
         {

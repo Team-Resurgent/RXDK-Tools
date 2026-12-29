@@ -179,8 +179,7 @@ internal static class CorpusVerifier
             return null;
 
         var diags = new List<Diagnostic>();
-        var code = new VertexShaderCompiler(diags)
-            .Compile(result.Code, result.Kind, result.ScreenSpace, result.StateShader);
+        var code = new VertexShaderCompiler(diags).Compile(result);
         if (diags.Any(d => d.IsError))
             return null;
 

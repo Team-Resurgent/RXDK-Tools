@@ -19,9 +19,9 @@ instr 4 `mul r0` stalls **5.00**, matching ours exactly.
 
 **The optimizer gives the same bytes as the original source.** Built natively and
 fed the same unoptimized microcode, `api.cpp`'s `XGOptimizeVertexShader` and this
-port agree on every sample shader (84 of 84) and on 20000 random `xvs`/`xvss` ones.
-Read/write shaders (`xvsw`) are still scheduled as multithreaded `xvs` ones, where
-the original treats them as single-threaded; that costs stalls, not correctness.
+port agree on every sample shader (84 of 84) and on 10000 random ones each of
+`xvs`, `xvsw` and `xvss`. The last two write constants, so the hardware runs them
+single-threaded and they are scheduled for that.
 
 It used to differ on 14 samples (`ripple` and the `fur_*`/`fin_*` families) and on
 about one random shader in seven. That was put down to harmless register naming; it

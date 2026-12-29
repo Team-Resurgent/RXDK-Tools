@@ -10,16 +10,18 @@ namespace Rxdk.Xsasm.Tests;
 public class VertexOptimizerTests
 {
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void Random_shaders_calculate_the_same_after_optimizing(bool stateShader)
+    [InlineData(nameof(VertexShaderKind.Ordinary))]
+    [InlineData(nameof(VertexShaderKind.ReadWrite))]
+    [InlineData(nameof(VertexShaderKind.State))]
+    public void Random_shaders_calculate_the_same_after_optimizing(string kindName)
     {
+        var kind = Enum.Parse<VertexShaderKind>(kindName);
         int shorter = 0;
         for (int seed = 0; seed < 20000; seed++)
         {
-            var before = new RandomShader(seed, stateShader).Code;
+            var before = new RandomShader(seed, kind).Code;
             var after = Copy(before);
-            VertexOptimizer.Optimize(after, stateShader);
+            VertexOptimizer.Optimize(after, kind != VertexShaderKind.Ordinary);
             AssertSame(before, after, seed, $"seed {seed}");
             if (after.Count < before.Count) shorter++;
         }
@@ -54,14 +56,48 @@ public class VertexOptimizerTests
             """);
     }
 
+    // A shader that writes constants runs one vertex at a time, so it stalls where an
+    // ordinary one does not. The expected order is what api.cpp's optimizer gives;
+    // scheduled as an xvs the add comes before the dp3.
+    [Fact]
+    public void Read_write_shader_is_scheduled_as_single_threaded()
+    {
+        var diags = new List<Diagnostic>();
+        var parsed = new Parser("""
+            xvsw.1.1
+            mul r0.xyz, v0, c0
+            add r0.xyz, r0, c1
+            mul r1.xyz, v1, c2
+            dp3 r1.w, r1, r1
+            rsq r1.w, r1.w
+            mul r1.xyz, r1, r1.w
+            mov c10, r1
+            mul oPos.xyz, r0, c3
+            mov oPos.w, v0
+            mov oD0, v3
+            """, diags).Parse();
+        var code = new VertexShaderCompiler(diags).Compile(parsed);
+        Assert.Empty(diags);
+        Assert.Equal(new[]
+        {
+            "mul r2.xyz, v0, c0 + mov oPos.w, v0",
+            "mul r3.xyz, v1, c2",
+            "dp3 r4.w, r3, r3 + mov oD0, v3",
+            "add r5.xyz, r2, c1",
+            "mul oPos.xyz, r5, c3 + rsq r1.w, r4.w",
+            "mul r1.xyz, r3, r1.w",
+            "mov c10, r1",
+            "mul oPos.xyz, r12, c-38 + rcc r1.x, r12.w",
+            "mad oPos.xyz, r12, r1.x, c-37  // end",
+        }, code.Select(VsDisassembler.Disassemble));
+    }
+
     private static void AssertSourceSame(string source)
     {
         var diags = new List<Diagnostic>();
         var parsed = new Parser(source, diags).Parse();
-        List<VsInstruction> Compile(bool optimize) => new VertexShaderCompiler(diags)
-            .Compile(parsed.Code, parsed.Kind, parsed.ScreenSpace, parsed.StateShader, optimize);
-        var before = Compile(false);
-        var after = Compile(true);
+        var before = new VertexShaderCompiler(diags).Compile(parsed, optimize: false);
+        var after = new VertexShaderCompiler(diags).Compile(parsed);
         Assert.Empty(diags);
         Assert.True(after.Count < before.Count);
         for (int seed = 0; seed < 20; seed++) AssertSame(before, after, seed, "source shader");
