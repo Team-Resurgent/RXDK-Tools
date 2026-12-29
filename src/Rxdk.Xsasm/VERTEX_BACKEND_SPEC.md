@@ -33,9 +33,9 @@ has that code compiled out with `DISABLE_SWIZZLE_RENAMING` ("Swizzle renaming is
 buggy"), which the port had missed. A value now only changes register, never
 component.
 
-The `.xvu` files checked in with RXDK-Samples for those 14 shaders hold the old
-naming, so `--verify-corpus` reports `xvu golden 70/84` until they are assembled
-again. They calculate the right results.
+The `.xvu` files in RXDK-Samples for those 14 shaders were assembled again after
+v1.3.27. In older checkouts they hold the old naming, and `--verify-corpus` reports
+`xvu golden 70/84`; they calculate the right results.
 
 `src/Rxdk.Xsasm.Tests` guards this: it runs shaders through an interpreter before
 and after the optimizer and compares every output bit for bit.
