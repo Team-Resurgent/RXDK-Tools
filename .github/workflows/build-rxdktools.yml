@@ -73,6 +73,10 @@ jobs:
       - name: Test Rxdk.XbeImage
         run: dotnet test src/Rxdk.XbeImage.Tests/Rxdk.XbeImage.Tests.csproj -c Release
 
+      # xsasm: the vertex optimizer must not change what a shader calculates.
+      - name: Test Rxdk.Xsasm
+        run: dotnet test src/Rxdk.Xsasm.Tests/Rxdk.Xsasm.Tests.csproj -c Release
+
       - name: Test Rxdk.KitConfig
         run: dotnet test src/Rxdk.KitConfig.Tests/Rxdk.KitConfig.Tests.csproj -c Release
 

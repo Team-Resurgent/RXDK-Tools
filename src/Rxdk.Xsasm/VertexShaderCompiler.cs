@@ -28,7 +28,9 @@ internal sealed class VertexShaderCompiler
     public VertexShaderCompiler(List<Diagnostic> diags) => _diags = diags;
 
     /// <summary>Assemble the token stream (from the parser's Result.Code) to microcode.</summary>
-    public List<VsInstruction> Compile(IReadOnlyList<uint> tokens, ShaderKind kind, bool screenSpace, bool stateShader)
+    /// <param name="optimize">False leaves the plain translation, for the tests to compare against.</param>
+    public List<VsInstruction> Compile(IReadOnlyList<uint> tokens, ShaderKind kind, bool screenSpace, bool stateShader,
+                                       bool optimize = true)
     {
         var ucode = new List<VsInstruction>();
         int pos = 1;                        // skip the version DWORD
@@ -45,7 +47,7 @@ internal sealed class VertexShaderCompiler
         // exactly as the assembler does before it finalizes (postfix is appended
         // with eos=0, then XGOptimizeVertexShader runs, then eos is stamped on the
         // final last instruction).
-        VertexOptimizer.Optimize(ucode, stateShader);
+        if (optimize) VertexOptimizer.Optimize(ucode, stateShader);
 
         if (ucode.Count > 136)
             Error("vertex shader exceeds the 136-instruction hardware limit");

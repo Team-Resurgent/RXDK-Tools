@@ -17,24 +17,28 @@ checked-in golden was wrong.
 retail's per-instruction stalls (the `TLEngineSim` reference trace); e.g. matinv
 instr 4 `mul r0` stalls **5.00**, matching ours exactly.
 
-**Corpus result vs `xsasm /O1`: MATCH 63 / DIFFER 14 / ERR 0 of 77 `.vsh`.** Every
-shader now assembles, and the full pipeline (PeepholePairOutputMasks, DeadCodeStripper,
-Renamer, Reorderer/TLEngineSim, PeepholeOptimize, PeepholePair1/2) reproduces `/O1`
-byte-exact for 63 of them.
+**The optimizer gives the same bytes as the original source.** Built natively and
+fed the same unoptimized microcode, `api.cpp`'s `XGOptimizeVertexShader` and this
+port agree on every sample shader (84 of 84) and on 20000 random `xvs`/`xvss` ones.
+Read/write shaders (`xvsw`) are still scheduled as multithreaded `xvs` ones, where
+the original treats them as single-threaded; that costs stalls, not correctness.
 
-The remaining 14 (`ripple` and the `fur_*`/`fin_*` families) are **functionally
-equivalent, not wrong**: the disassembly diffs show identical opcodes, identical
-co-issue pairing, and identical source structure — they differ only in which scratch
-temp the rename allocator picks (e.g. retail `mul r7.w` where we emit `mul r5.z`,
-then that choice cascades through the rest of the shader). The renamer logic is a
-verified line-by-line port of `api.cpp` (`RemapVRegs2Start`/`AssignFreeReg`, the
-`kRegOrder` rotor with `TRY_TO_KEEP_OLD_ASSIGNMENTS` `#ifdef`'d out, rotor reset per
-`Rename()` at 4487). The divergence is an emergent rotor cascade: these scalar-heavy
-shaders make many `AssignFreeReg` calls, and a single functionally-neutral difference
-in pre-renamer temp naming (from an earlier equivalence-preserving pass) shifts the
-rotor, renaming every subsequent scratch. Chasing exact-register parity would require
-matching every earlier pass's temp naming too; the emitted microcode is already
-correct and equivalent, which is what `XGCompileShader`/`XGOptimizeVertexShader` need.
+It used to differ on 14 samples (`ripple` and the `fur_*`/`fin_*` families) and on
+about one random shader in seven. That was put down to harmless register naming; it
+was a miscompile that those 14 happened to survive. The renamer moved values to
+other components of a register (`mul r7.w` became `mul r5.z`), which is right for a
+scalar result but not for a component by component one: `mul r7.xy, r7.xy, c5.yz`
+became a write of `r5.zw` whose inputs were still swizzled for `.xy`. The original
+has that code compiled out with `DISABLE_SWIZZLE_RENAMING` ("Swizzle renaming is
+buggy"), which the port had missed. A value now only changes register, never
+component.
+
+The `.xvu` files checked in with RXDK-Samples for those 14 shaders hold the old
+naming, so `--verify-corpus` reports `xvu golden 70/84` until they are assembled
+again. They calculate the right results.
+
+`src/Rxdk.Xsasm.Tests` guards this: it runs shaders through an interpreter before
+and after the optimizer and compares every output bit for bit.
 
 Getting the last translator gaps closed (47→63 assembling+matching): `EXPP`/`LOGP`
 were dispatched at opcodes 41/42 instead of the real `D3DSIO` values 0x4e/0x4f
@@ -45,10 +49,7 @@ the `fur`/`fin`/`displacement` shaders `#include` fragments, so both `xsasm.exe`
 
 Getting from 36 to 47 (before the translator gaps above) took two fixes: (1) `EnableRenamer` had silently reverted to
 `const false`, so the renamer never ran (`billbrd`/`brdf`/... need it); (2) a
-`VRegInfo.Sw` init bug — the swizzle map for register components OUTSIDE a vreg's
-write mask must be identity (a rename passes unwritten components straight
-through), not zero, else an unused select like the W of a source feeding an
-`.xyz`-only op mis-canonicalized to `.xyzx` (that one fixed the last 8). Both the
+swizzle map initialised wrongly in the renamer, since removed altogether. Both the
 Reorderer and Renamer are now ON by default (`XSASM_NO_OPT` to disable).
 
 ---

@@ -933,6 +933,14 @@ internal static partial class VertexOptimizer
     /// last, honoring the paired-ilu-needs-r1 / paired-mac-cant-be-r1 rules) and
     /// rewrites the code -- freeing register pressure so more instructions pair.
     /// If register assignment can't be satisfied, it leaves the code untouched.
+    ///
+    /// A value only ever changes register, never component: the x of one register
+    /// becomes the x of another. The MAC and ILU MOV work component by component,
+    /// so a result moved from .xy to .zw would also need the input swizzles of
+    /// every instruction that writes it moved, which api.cpp's code for it never
+    /// did. The original ships with that code compiled out
+    /// (DISABLE_SWIZZLE_RENAMING, "Swizzle renaming is buggy"), so it is not
+    /// ported.
     /// </summary>
     private sealed class Renamer
     {
@@ -946,24 +954,14 @@ internal static partial class VertexOptimizer
         {
             public int First, Last, HeadValue;
             public byte Mask, Reg, NewReg;
-            public bool PrefersR1, RequiresR1, CantBeR1, FixedComponents;
-            // Identity by default so a rename passes components OUTSIDE the write
-            // mask straight through (Sw[i] = 3-i); AssignReg overrides the masked
-            // ones. Retail keeps the unused swizzle selects identity, e.g. the W
-            // select of a source feeding an .xyz-only op.
-            public readonly byte[] Sw = { 3, 2, 1, 0 };
+            public bool PrefersR1, RequiresR1, CantBeR1;
             public void Reset()
             {
                 First = Last = HeadValue = 0; Mask = Reg = NewReg = 0;
-                PrefersR1 = RequiresR1 = CantBeR1 = FixedComponents = false;
-                Sw[0] = 3; Sw[1] = 2; Sw[2] = 1; Sw[3] = 0;
+                PrefersR1 = RequiresR1 = CantBeR1 = false;
             }
         }
 
-        // Output components that can't be moved to another channel by swizzling.
-        private static readonly byte[] kFixedIluOutputs = { 0, 0, 0, 0, 0, 0xf, 0xf, 0 };   // EXP, LOG
-        private static readonly byte[] kFixedMacOutputs =
-            { 0, 0, 0, 0, 0, 0, 0, 0, 0xf, 0, 0, 0, 0, 0, 0, 0 };                            // DST
         // Search order for a free temp: r1 is assigned last (it is the paired-ilu slot).
         private static readonly int[] kRegOrder = { 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
 
@@ -1097,7 +1095,6 @@ internal static partial class VertexOptimizer
                 pWinner.PrefersR1 |= pLoser.PrefersR1;
                 pWinner.RequiresR1 |= pLoser.RequiresR1;
                 pWinner.CantBeR1 |= pLoser.CantBeR1;
-                pWinner.FixedComponents |= pLoser.FixedComponents;
                 pLoser.Reset();
             }
         }
@@ -1128,7 +1125,6 @@ internal static partial class VertexOptimizer
                 if (pI.Mac != 0) pVr.RequiresR1 = true;
             }
             if (isMac && ilu != 0 && pI.Rwm != 0) pVr.CantBeR1 = true;
-            pVr.FixedComponents = (kFixedIluOutputs[pI.Ilu] | kFixedMacOutputs[pI.Mac]) != 0;
         }
 
         // --- physical register reassignment ------------------------------------
@@ -1154,60 +1150,23 @@ internal static partial class VertexOptimizer
             int vreg = _valueInfo[v].Owner;
             if (pVr.PrefersR1 && !pVr.CantBeR1)
             {
-                if (IsRegFree(regs, 1, vreg)) return AssignReg(regs, 1, vreg);
+                if (TryAssignReg(regs, 1, vreg)) return true;
                 if (pVr.RequiresR1) return false;
                 return AssignFreeReg(regs, vreg, false);
             }
             return AssignFreeReg(regs, vreg, pVr.CantBeR1);
         }
 
-        private bool IsRegFree(int[] regs, int reg, int vreg)
+        /// <summary>Give vreg the components it uses of reg, if all of them are free.</summary>
+        private bool TryAssignReg(int[] regs, int reg, int vreg)
         {
             int cbase = reg * 4;
             var pVr = _vregInfo[vreg];
-            int mask = pVr.Mask;
-            if (pVr.FixedComponents)
-            {
-                for (int i = 0; i < 4; i++)
-                    if ((mask & (1 << i)) != 0 && regs[cbase + i] != 0) return false;
-                return true;
-            }
-            int free = 0, needed = 0;
             for (int i = 0; i < 4; i++)
-            {
-                if ((mask & (1 << i)) != 0) needed++;
-                if (regs[cbase + i] == 0) free++;
-            }
-            return free >= needed;
-        }
-
-        private bool AssignReg(int[] regs, int reg, int vreg)
-        {
-            int cbase = reg * 4;
-            var pVr = _vregInfo[vreg];
-            int mask = pVr.Mask;
-            bool trySwizzled = false;
+                if ((pVr.Mask & (1 << i)) != 0 && regs[cbase + i] != 0) return false;
             for (int i = 0; i < 4; i++)
-            {
-                if ((mask & (1 << i)) == 0) continue;
-                if (regs[cbase + i] != 0) { trySwizzled = true; break; }
-                regs[cbase + i] = vreg;
-                pVr.NewReg = (byte)reg;
-                pVr.Sw[i] = (byte)(3 - i);
-            }
-            if (!trySwizzled) return true;
-            if (pVr.FixedComponents) return false;
-
-            int component = 0;
-            for (int i = 0; i < 4; i++)
-            {
-                if ((mask & (1 << i)) == 0) continue;
-                while (component < 4 && regs[cbase + component] != 0) component++;
-                if (component >= 4) return false;
-                regs[cbase + component] = vreg;
-                pVr.NewReg = (byte)reg;
-                pVr.Sw[i] = (byte)(3 - component);
-            }
+                if ((pVr.Mask & (1 << i)) != 0) regs[cbase + i] = vreg;
+            pVr.NewReg = (byte)reg;
             return true;
         }
 
@@ -1221,10 +1180,9 @@ internal static partial class VertexOptimizer
                 int i2 = _renameRegRotor + i;
                 if (i2 >= kRegOrder.Length) i2 -= kRegOrder.Length;
                 int reg = kRegOrder[i2];
-                if (IsRegFree(regs, reg, vreg)) return AssignReg(regs, reg, vreg);
+                if (TryAssignReg(regs, reg, vreg)) return true;
             }
-            if (!cantBeR1 && IsRegFree(regs, 1, vreg)) return AssignReg(regs, 1, vreg);
-            return false;
+            return !cantBeR1 && TryAssignReg(regs, 1, vreg);
         }
 
         private void RemapVRegs2End(int[] inComps, int[] regs, int pc)
@@ -1237,7 +1195,7 @@ internal static partial class VertexOptimizer
             int mask = pVr.Mask;
             int rbase = pVr.NewReg * 4;
             for (int c = 0; c < 4; c++)
-                if ((mask & (1 << c)) != 0) regs[rbase + (3 - pVr.Sw[c])] = 0;
+                if ((mask & (1 << c)) != 0) regs[rbase + c] = 0;
         }
 
         // --- rewrite ------------------------------------------------------------
@@ -1253,47 +1211,19 @@ internal static partial class VertexOptimizer
                     int v = 0;
                     for (int k = 0; k < 4; k++) { int v2 = pRegSet.In[j][k]; if (v2 != 0) { v = v2; break; } }
                     if (v == 0) continue;
-                    var pVr = _vregInfo[_valueInfo[v].Owner];
+                    uint reg = _vregInfo[_valueInfo[v].Owner].NewReg;
                     switch (j)
                     {
-                        case 0:
-                            pI.Arr = pVr.NewReg;
-                            pI.Aws = pVr.Sw[3 - pI.Aws]; pI.Azs = pVr.Sw[3 - pI.Azs];
-                            pI.Ays = pVr.Sw[3 - pI.Ays]; pI.Axs = pVr.Sw[3 - pI.Axs];
-                            break;
-                        case 1:
-                            pI.Brr = pVr.NewReg;
-                            pI.Bws = pVr.Sw[3 - pI.Bws]; pI.Bzs = pVr.Sw[3 - pI.Bzs];
-                            pI.Bys = pVr.Sw[3 - pI.Bys]; pI.Bxs = pVr.Sw[3 - pI.Bxs];
-                            break;
-                        case 2:
-                            pI.Crr = pVr.NewReg;
-                            pI.Cws = pVr.Sw[3 - pI.Cws]; pI.Czs = pVr.Sw[3 - pI.Czs];
-                            pI.Cys = pVr.Sw[3 - pI.Cys]; pI.Cxs = pVr.Sw[3 - pI.Cxs];
-                            break;
+                        case 0: pI.Arr = reg; break;
+                        case 1: pI.Brr = reg; break;
+                        case 2: pI.Crr = reg; break;
                     }
                 }
                 if (pRegSet.Rw != 0)
-                {
-                    var pVr = _vregInfo[_valueInfo[pRegSet.Rw].Owner];
-                    pI.Rw = pVr.NewReg;
-                    pI.Rwm = CalcSwizzledWriteMask(pI.Rwm, pVr);
-                }
-                if (pRegSet.Sw != 0)
-                {
-                    var pVr = _vregInfo[_valueInfo[pRegSet.Sw].Owner];
-                    if (pI.Mac == 0) pI.Rw = pVr.NewReg;
-                    pI.Swm = CalcSwizzledWriteMask(pI.Swm, pVr);
-                }
+                    pI.Rw = _vregInfo[_valueInfo[pRegSet.Rw].Owner].NewReg;
+                if (pRegSet.Sw != 0 && pI.Mac == 0)   // paired, the ilu always writes r1
+                    pI.Rw = _vregInfo[_valueInfo[pRegSet.Sw].Owner].NewReg;
             }
-        }
-
-        private static uint CalcSwizzledWriteMask(uint mask, VRegInfo pVr)
-        {
-            uint result = 0;
-            for (int c = 0; c < 4; c++)
-                if ((mask & (1 << c)) != 0) result |= 1u << (3 - pVr.Sw[c]);
-            return result;
         }
     }
 

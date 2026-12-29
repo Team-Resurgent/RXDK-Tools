@@ -130,6 +130,15 @@ format, which is what makes it a regression test rather than a self-check. It is
 built into the tool rather than a script so it runs the same on every platform —
 the point of the port.
 
+The vertex optimizer has a second gate that needs no samples: it must not change
+what a shader calculates. `src/Rxdk.Xsasm.Tests` runs random and hand-written
+shaders through a microcode interpreter before and after optimizing and compares
+the outputs bit for bit:
+
+```bash
+dotnet test src/Rxdk.Xsasm.Tests
+```
+
 ## Three 5849-vs-leak differences the goldens forced out
 
 The leak is January 2002; the XDK is 5849. Each of these was found by a golden

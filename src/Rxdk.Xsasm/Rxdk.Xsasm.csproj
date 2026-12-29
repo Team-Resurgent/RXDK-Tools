@@ -10,4 +10,8 @@
     <RootNamespace>Rxdk.Xsasm</RootNamespace>
     <AssemblyName>xsasm</AssemblyName>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Rxdk.Xsasm.Tests" />
+  </ItemGroup>
 </Project>
