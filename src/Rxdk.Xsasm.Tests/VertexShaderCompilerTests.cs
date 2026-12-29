@@ -40,11 +40,21 @@ public class VertexShaderCompilerTests
         Assert.Equal(5, Assert.Single(diags).Line);
     }
 
+    // Used to write c1 and read c[a0.x+2].
+    [Fact]
+    public void An_indexed_destination_is_an_error()
+    {
+        var error = Assert.Single(Compile("mov c[a0.x+1], c2", "xvsw"));
+        Assert.Equal(4, error.Line);
+        Assert.Contains("a0.x cannot be used within a destination register", error.Message);
+        Assert.Empty(Compile("mov c1, c[a0.x+2]", "xvsw"));
+    }
+
     // The instruction lands on line 4.
-    private static List<Diagnostic> Compile(string instruction)
+    private static List<Diagnostic> Compile(string instruction, string version = "xvs")
     {
         var diags = new List<Diagnostic>();
-        var parsed = new Parser($"xvs.1.1\nmov a0.x, v0.x\nmov r0, v0\n{instruction}\nmov oD0, r0\n", diags).Parse();
+        var parsed = new Parser($"{version}.1.1\nmov a0.x, v0.x\nmov r0, v0\n{instruction}\nmov oD0, r0\n", diags).Parse();
         Assert.Empty(diags);
         new VertexShaderCompiler(diags).Compile(parsed);
         return diags;

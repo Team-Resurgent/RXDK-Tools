@@ -211,8 +211,11 @@ internal sealed class VertexShaderCompiler
 
         if (file == RegFile.Const)
         {
+            // The index bit only applies to reads, so an indexed write would land on
+            // the plain register and index the source instead.
+            if ((token & AddressMode) != 0)
+                Error("a0.x cannot be used within a destination register");
             inst.Oc = MapDx8ToUcode(token & RegNumMask);
-            if ((token & AddressMode) != 0) inst.Cin = 1;
         }
         else
         {
