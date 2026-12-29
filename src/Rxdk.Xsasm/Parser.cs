@@ -17,6 +17,9 @@ internal sealed class ParseResult
     /// <summary>The D3D8 token stream: version, instructions, then D3DSIO_END.</summary>
     public List<uint> Code = new();
 
+    /// <summary>Where each instruction was written, by the position of its opcode in Code.</summary>
+    public Dictionary<int, (string File, int Line)> Locations = new();
+
     /// <summary>'def' constants, by register number.</summary>
     public Dictionary<int, float[]> Constants = new();
 }
@@ -183,6 +186,7 @@ internal sealed class Parser
 
     private void ParseStatement()
     {
+        _result.Locations[_result.Code.Count] = (_lex.File, _line);
         bool coIssue = false;
 
         // A leading '+' co-issues this instruction with the previous one.

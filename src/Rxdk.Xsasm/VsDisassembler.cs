@@ -170,6 +170,8 @@ internal static class VsDisassembler
             var result = new Parser(src, diags).Parse();
             if (diags.Any(d => d.IsError)) throw new AssemblyException("parse failed");
             code = new VertexShaderCompiler(diags).Compile(result);
+            if (diags.Find(d => d.IsError) is { } error)
+                throw new AssemblyException($"line {error.Line}: {error.Message}");
         }
         return code.Select(Disassemble).ToList();
     }

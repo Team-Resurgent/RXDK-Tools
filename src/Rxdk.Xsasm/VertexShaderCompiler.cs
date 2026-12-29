@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace Rxdk.Xsasm;
 
 /// <summary>
@@ -12,6 +14,7 @@ namespace Rxdk.Xsasm;
 internal sealed class VertexShaderCompiler
 {
     private readonly List<Diagnostic> _diags;
+    private (string File, int Line) _at = ("", 0);   // source of the instruction being translated
 
     // D3D token bitfields (d3d8types.h), mirrored from Isa / the parser.
     private const uint OpcodeMask   = 0x0000FFFF;
@@ -33,7 +36,8 @@ internal sealed class VertexShaderCompiler
     {
         var ucode = new List<VsInstruction>();
         int pos = 1;                        // skip the version DWORD
-        Translate(shader.Code, ref pos, ucode);
+        Translate(shader.Code, ref pos, ucode, shader.Locations);
+        _at = ("", 0);                      // what follows is about the whole shader
 
         // InstructionsToMicrocode: append the fixed screen-space postfix unless
         // this is a screen-space or vertex-state shader.
@@ -59,10 +63,13 @@ internal sealed class VertexShaderCompiler
 
     // --- D3DTokensToUCode ------------------------------------------------------
 
-    private void Translate(IReadOnlyList<uint> tokens, ref int pos, List<VsInstruction> ucode)
+    /// <param name="locations">Null for the tokens of a macro expansion, which stay at the macro's line.</param>
+    private void Translate(IReadOnlyList<uint> tokens, ref int pos, List<VsInstruction> ucode,
+                           IReadOnlyDictionary<int, (string File, int Line)>? locations = null)
     {
         while (pos < tokens.Count)
         {
+            if (locations is not null && locations.TryGetValue(pos, out var at)) _at = at;
             uint opcode = tokens[pos] & OpcodeMask;
 
             if (opcode == 0xFFFF)           // D3DSIO_END
@@ -111,6 +118,7 @@ internal sealed class VertexShaderCompiler
             }
 
             // Inputs A(1) / B(2) / C(4).
+            CheckReadPorts(tokens, pos, BitOperations.PopCount((uint)inputs));
             if ((inputs & 1) != 0) { ParseInput(tokens[pos], inst, 'A'); pos++; }
             if ((inputs & 2) != 0) { ParseInput(tokens[pos], inst, 'B'); pos++; }
             if ((inputs & 4) != 0) { ParseInput(tokens[pos], inst, 'C'); pos++; }
@@ -212,6 +220,40 @@ internal sealed class VertexShaderCompiler
         }
     }
 
+    /// <summary>
+    /// An instruction has one field for a v register and one for a c register, shared
+    /// by its operands, so it can read each of them only from a single register.
+    /// </summary>
+    private void CheckReadPorts(IReadOnlyList<uint> tokens, int pos, int count)
+    {
+        uint? input = null, constant = null;
+        for (int i = pos; i < pos + count; i++)
+        {
+            uint reg = tokens[i] & (RegNumMask | AddressMode);
+            switch ((RegFile)((tokens[i] & RegTypeMask) >> RegTypeShift))
+            {
+                case RegFile.Input:
+                    if (input is uint v && v != reg)
+                        Error($"an instruction can read only one input register, not both v{v} and v{reg}");
+                    input = reg;
+                    break;
+                case RegFile.Const:
+                    if (constant is uint c && c != reg)
+                        Error("an instruction can read only one constant register, " +
+                              $"not both {ConstName(c)} and {ConstName(reg)}");
+                    constant = reg;
+                    break;
+            }
+        }
+    }
+
+    private static string ConstName(uint reg)
+    {
+        int n = (int)((reg & RegNumMask) << 20) >> 20;   // 12-bit two's complement
+        if ((reg & AddressMode) == 0) return $"c{n}";
+        return n == 0 ? "c[a0.x]" : $"c[a0.x{n:+0;-0}]";
+    }
+
     private void ParseInput(uint token, VsInstruction inst, char slot)
     {
         var file = (RegFile)((token & RegTypeMask) >> RegTypeShift);
@@ -269,7 +311,8 @@ internal sealed class VertexShaderCompiler
         uint src = tokens[pos + 2];
         uint mat = tokens[pos + 3];
 
-        for (int j = 0; j < rows; j++)
+        int errors = _diags.Count;
+        for (int j = 0; j < rows && _diags.Count == errors; j++)   // one bad row is enough to report
         {
             uint rowMask = (uint)(0x00010000 << j);           // WRITEMASK_j
             uint rowDst = dst & (~WriteMaskAll | rowMask);
@@ -340,5 +383,5 @@ internal sealed class VertexShaderCompiler
     }
 
     private void Error(string message) =>
-        _diags.Add(new Diagnostic("", 0, true, message));
+        _diags.Add(Diagnostic.Err(_at.File, _at.Line, message));
 }
