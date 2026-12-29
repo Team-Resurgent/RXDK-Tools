@@ -15,6 +15,7 @@ internal sealed class VertexShaderCompiler
 {
     private readonly List<Diagnostic> _diags;
     private (string File, int Line) _at = ("", 0);   // source of the instruction being translated
+    private bool _writable, _stateShader;            // xvsw or xvss, xvss
 
     // D3D token bitfields (d3d8types.h), mirrored from Isa / the parser.
     private const uint OpcodeMask   = 0x0000FFFF;
@@ -34,6 +35,8 @@ internal sealed class VertexShaderCompiler
     /// <param name="optimize">False leaves the plain translation, for the tests to compare against.</param>
     public List<VsInstruction> Compile(ParseResult shader, bool optimize = true)
     {
+        _writable = shader.Writable;
+        _stateShader = shader.StateShader;
         var ucode = new List<VsInstruction>();
         int pos = 1;                        // skip the version DWORD
         Translate(shader.Code, ref pos, ucode, shader.Locations);
@@ -198,6 +201,7 @@ internal sealed class VertexShaderCompiler
     {
         var file = (RegFile)((token & RegTypeMask) >> RegTypeShift);
         uint mask2 = ReverseMask((token & WriteMaskAll) >> 16);
+        CheckDestination(file, token);
 
         if (file == RegFile.Temp)
         {
@@ -211,10 +215,6 @@ internal sealed class VertexShaderCompiler
 
         if (file == RegFile.Const)
         {
-            // The index bit only applies to reads, so an indexed write would land on
-            // the plain register and index the source instead.
-            if ((token & AddressMode) != 0)
-                Error("a0.x cannot be used within a destination register");
             inst.Oc = MapDx8ToUcode(token & RegNumMask);
         }
         else
@@ -255,6 +255,39 @@ internal sealed class VertexShaderCompiler
         int n = (int)((reg & RegNumMask) << 20) >> 20;   // 12-bit two's complement
         if ((reg & AddressMode) == 0) return $"c{n}";
         return n == 0 ? "c[a0.x]" : $"c[a0.x{n:+0;-0}]";
+    }
+
+    /// <summary>
+    /// What an instruction may write, from CD3DXAssembler::ValidateDstRegister. The
+    /// microcode has no way to say most of the rest, which would end up writing an
+    /// unrelated output register.
+    /// </summary>
+    private void CheckDestination(RegFile file, uint token)
+    {
+        uint reg = token & RegNumMask;
+        switch (file)
+        {
+            case RegFile.Temp:
+                if (reg >= 12) Error($"r{reg} is read-only; write oPos instead");
+                break;
+            case RegFile.Const:
+                if (!_writable)
+                    Error($"only xvsw and xvss shaders can write constant registers ({ConstName(token)})");
+                // The index bit only applies to reads, so an indexed write would land
+                // on the plain register and index the source instead.
+                else if ((token & AddressMode) != 0)
+                    Error("a0.x cannot be used within a destination register");
+                break;
+            case RegFile.RastOut: case RegFile.AttrOut: case RegFile.TexCrdOut:
+                if (_stateShader) Error("an xvss shader has no output registers, it can only write constants");
+                break;
+            case RegFile.Input:
+                Error($"input register v{reg} cannot be written");
+                break;
+            default:   // a0; the mov that loads it does not come through here
+                Error("the address register can only be written by mov a0.x");
+                break;
+        }
     }
 
     private void ParseInput(uint token, VsInstruction inst, char slot)
