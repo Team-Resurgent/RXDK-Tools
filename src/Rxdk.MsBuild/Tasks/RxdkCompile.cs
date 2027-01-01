@@ -96,12 +96,6 @@ namespace Rxdk.MsBuild.Tasks
 
             // -I (not -isystem) everywhere: the SDK's clean-room windef.h/etc. must win over the toolchain's
             // bundled MinGW headers, which -isystem would let shadow them.
-            "-Wno-c++11-narrowing",
-            "-Wno-address-of-temporary",
-            "-Wno-ignored-pragma-intrinsic",
-            "-Wno-multichar",
-            "-Wno-unused-command-line-argument",
-            "-Wno-deprecated-enum-enum-conversion",
         };
 
         private static readonly Dictionary<string, string> OptimizationMap = new Dictionary<string, string>

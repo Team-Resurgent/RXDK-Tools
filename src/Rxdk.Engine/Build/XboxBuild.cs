@@ -48,33 +48,6 @@ public static class XboxBuild
     // -I (not -isystem) everywhere: -I dirs are searched before the -isystem clang resource dir,
     // so the SDK's own headers win where both ship one of the same name (limits.h, stdint.h,
     // inttypes.h, ...).
-    // The sample + framework code is compiled warning-clean; only these unavoidable suppressions
-    // remain, and none of them is a fixable source defect:
-    //   * c++11-narrowing / address-of-temporary — clang treats these as hard ERRORS on legacy
-    //     XDK idioms (braced-init narrowing e.g. STRING={(USHORT)strlen(s),...}; and taking the
-    //     address of a temporary passed to a D3DX helper, D3DXVec3Cross(&out,&D3DXVECTOR3(...),...)
-    //     — the temporary lives to end-of-expression so the callee is safe). Rewriting Microsoft's
-    //     reference idioms is out of scope.
-    //   * ignored-pragma-intrinsic — clang cannot honor MSVC's `#pragma intrinsic`; harmless.
-    //   * multichar — the XDK FOURCC idiom ('YV12' etc.) is intentional, not a bug.
-    //   * unused-command-line-argument — build-driver noise (a flag that doesn't apply to a TU).
-    //   * deprecated-enum-enum-conversion — the D3D8 pixel-shader register-combiner API is
-    //     *defined* by OR-ing the named PS_REGISTER / PS_CHANNEL / PS_INPUTMAPPING enums together
-    //     (see d3d8types.h's own combiner examples). It is the documented, retail-faithful idiom;
-    //     C++20 deprecates cross-enum bitwise ops in general but this usage is correct by design,
-    //     and casting at every combiner call site across the shader samples would only obscure it.
-    private static readonly string[] XdkClangWarnings =
-    {
-        "-Wno-c++11-narrowing",
-        "-Wno-address-of-temporary",
-        "-Wno-ignored-pragma-intrinsic",
-        "-Wno-multichar",
-        "-Wno-unused-command-line-argument",
-        "-Wno-deprecated-enum-enum-conversion",
-        // XDK pshpack*.h / poppack.h change the packing of the including file on purpose.
-        // Clang warns about that on every include of winsockx.h and the other packed SDK headers.
-        "-Wno-pragma-pack",
-    };
 
     // Resolve a project's manifest from its committed rxdk.project.json. Every project has one:
     // VS Code / VS20XX Open Folder author it directly, and the VS20XX .vcxproj flow generates it
@@ -167,7 +140,6 @@ public static class XboxBuild
             common.Add("-gline-tables-only");
         common.AddRange(includeArgs);
         common.AddRange(defineArgs);
-        common.AddRange(XdkClangWarnings);
         // Project-supplied compile flags come last so they can override the RXDK defaults above
         // (e.g. -mno-ms-bitfields to undo the MSVC bitfield layout that -fms-compatibility selects).
         common.AddRange(userFlags);
