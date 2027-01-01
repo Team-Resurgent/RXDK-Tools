@@ -107,6 +107,10 @@ public static class LlvmInstaller
 
             log?.Invoke($"RXDK: extracting to {installRoot}");
             ZipFile.ExtractToDirectory(archivePath, extractDir, overwriteFiles: true);
+            // Date the files now, not with the zip's zoneless times (see HostToolsInstaller).
+            var now = DateTime.UtcNow;
+            foreach (var file in Directory.EnumerateFiles(extractDir, "*", SearchOption.AllDirectories))
+                File.SetLastWriteTimeUtc(file, now);
         }
         finally
         {

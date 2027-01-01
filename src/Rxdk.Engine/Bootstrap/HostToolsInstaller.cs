@@ -196,11 +196,11 @@ public static partial class HostToolsInstaller
     /// move the in-use file aside and write the new one in its place; the orphaned .old file is
     /// deleted once its process exits (swept on the next install).
     /// </summary>
-    private static void ExtractOverwriteResilient(ZipArchiveEntry entry, string target)
+    internal static void ExtractOverwriteResilient(ZipArchiveEntry entry, string target)
     {
         try
         {
-            entry.ExtractToFile(target, overwrite: true);
+            ExtractStamped(entry, target, overwrite: true);
             return;
         }
         catch (IOException) when (File.Exists(target))
@@ -222,7 +222,7 @@ public static partial class HostToolsInstaller
 
         try
         {
-            entry.ExtractToFile(target, overwrite: false);
+            ExtractStamped(entry, target, overwrite: false);
         }
         catch
         {
@@ -231,6 +231,17 @@ public static partial class HostToolsInstaller
         }
         // The aside file is the still-running tool, so we don't try to delete it here — it's
         // cleaned by SweepStaleUpdates at the start of the next install, once that process exits.
+    }
+
+    /// <summary>
+    /// Extract <paramref name="entry"/> and date the file now. A zip entry's time is a local time
+    /// with no zone, and the release zips are built in UTC, so keeping it dates files in the future
+    /// west of UTC. Ninja then never considers a build that depends on them up to date.
+    /// </summary>
+    private static void ExtractStamped(ZipArchiveEntry entry, string target, bool overwrite)
+    {
+        entry.ExtractToFile(target, overwrite);
+        File.SetLastWriteTimeUtc(target, DateTime.UtcNow);
     }
 
     /// <summary>

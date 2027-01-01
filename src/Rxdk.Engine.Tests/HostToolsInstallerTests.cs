@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using Rxdk.Engine.Bootstrap;
 using Xunit;
 
@@ -21,6 +22,33 @@ public sealed class HostToolsInstallerTests
     public void ToolsArchiveTarget(string entry, string? expected)
     {
         Assert.Equal(expected, HostToolsInstaller.ToolsArchiveTarget(entry));
+    }
+
+    [Fact]
+    public void Extract_DatesTheFileNow_NotWithTheZipEntryTime()
+    {
+        using var zip = new MemoryStream();
+        using (var writer = new ZipArchive(zip, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            var entry = writer.CreateEntry("tools/XboxOG.cmake");
+            entry.LastWriteTime = DateTimeOffset.Now.AddDays(1);
+            using var stream = entry.Open();
+            stream.WriteByte((byte)'x');
+        }
+
+        var target = Path.Combine(Path.GetTempPath(), $"rxdk-extract-{Guid.NewGuid():N}.cmake");
+        try
+        {
+            var before = DateTime.UtcNow.AddMinutes(-1);
+            using var reader = new ZipArchive(zip, ZipArchiveMode.Read);
+            HostToolsInstaller.ExtractOverwriteResilient(reader.Entries[0], target);
+
+            Assert.InRange(File.GetLastWriteTimeUtc(target), before, DateTime.UtcNow.AddMinutes(1));
+        }
+        finally
+        {
+            File.Delete(target);
+        }
     }
 
     [Fact]
