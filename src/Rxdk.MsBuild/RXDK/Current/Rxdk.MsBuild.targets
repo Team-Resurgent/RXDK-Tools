@@ -512,11 +512,13 @@ ___rxdk_eh_frame_end_requires_rxdk_tools_1_3_6:
         <WriteLinesToFile Overwrite="true" Encoding="Unicode" File="$(TLogLocation)\xiso.write.1.tlog" Lines="@(Xiso->'^%(Fullpath)');$(LinkUpToDateFile)" />
     </Target>
 
-    <!-- Make sure ImageBld is called -->
+    <!-- Make sure ImageBld is called. The XBE and XISO are part of the link step, so they go in front
+         of the after-link targets: appended to BuildDependsOn they ran after PostBuildEvent, and a
+         post-build event found no XISO on a first build or a rebuild. -->
     <PropertyGroup Condition="'$(ConfigurationType)' == 'Application' or '$(ConfigurationType)' == 'DebuggerExtension'">
-        <BuildDependsOn>
-            $(BuildDependsOn);ImageBld;Xiso
-        </BuildDependsOn>
+        <AfterBuildLinkTargets>
+            ImageBld;Xiso;$(AfterBuildLinkTargets)
+        </AfterBuildLinkTargets>
     </PropertyGroup>
     
     <!-- *******************************************************************************************
