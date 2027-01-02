@@ -40,6 +40,7 @@ internal sealed partial class DebugBridgeSession : IDisposable
     private uint _stoppedThread;
     private nuint _stoppedAddress;
     private nuint _moduleBase;
+    private uint _moduleSize;
     private int _execState = XbdmDebugConstants.DmnExecStart;
 
     internal void Initialize()
@@ -308,6 +309,7 @@ internal sealed partial class DebugBridgeSession : IDisposable
                 if (titleMod)
                 {
                     _moduleBase = mod.BaseAddress;
+                    _moduleSize = (uint)mod.Size;
                     OnModuleBaseSet();
                 }
 
@@ -409,6 +411,7 @@ internal sealed partial class DebugBridgeSession : IDisposable
 
         _mainThread = 0;
         _moduleBase = 0;
+        _moduleSize = 0;
         _symbols.ModuleBase = 0;
         _breakpoints.Clear(_debug!);
         _breakpoints.ClearPending();
@@ -447,6 +450,7 @@ internal sealed partial class DebugBridgeSession : IDisposable
 
             _mainThread = 0;
             _moduleBase = 0;
+            _moduleSize = 0;
             _symbols.ModuleBase = 0;
             _seenTitleMod = false;
             _autoRunLaunch = true;
@@ -1080,6 +1084,7 @@ internal sealed partial class DebugBridgeSession : IDisposable
         _stoppedThread = 0;
         _stoppedAddress = 0;
         _moduleBase = 0;
+        _moduleSize = 0;
         _symbols.ModuleBase = 0;
         _launched = false;
         _awaitingTitleThread = false;

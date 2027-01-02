@@ -7,7 +7,9 @@ internal sealed partial class DebugBridgeSession
 {
     private const int GoUserWaitMs = 4_000;
     private const int GoUserMaxAttempts = 12;
-    private const uint TitleImageSpan = 0x50000;
+    // Used only if the kit reported no module size. Above any title's image, and below the
+    // debug-monitor extensions (0xB0000000) and the kernel (0x80000000).
+    private const uint FallbackImageSpan = 0x8000000;
 
     private bool _stepActive;
     private bool _autoRunResume;
@@ -314,7 +316,7 @@ internal sealed partial class DebugBridgeSession
 
     private bool IsTitleAddress(nuint address)
     {
-        if (_moduleBase == 0 || address < _moduleBase || address >= _moduleBase + TitleImageSpan)
+        if (_moduleBase == 0 || address < _moduleBase || address >= _moduleBase + (_moduleSize != 0 ? _moduleSize : FallbackImageSpan))
             return false;
         return true;
     }
