@@ -260,7 +260,12 @@ public sealed class DwarfReader
     {
         foreach (var child in die.Children)
         {
+            if (child.Tag == DW_TAG.template_type_parameter && child.Has(DW_AT.type))
+                type.TemplateArgs.Add(child.U(DW_AT.type));
             if (child.Tag != DW_TAG.member && child.Tag != DW_TAG.inheritance)
+                continue;
+            // A static member has no place in the object; reading it at offset 0 shows nonsense.
+            if (child.Has(DW_AT.external) || child.Has(DW_AT.declaration))
                 continue;
             type.Members.Add(new DwarfMember
             {

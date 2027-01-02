@@ -11,7 +11,7 @@ namespace Rxdk.XboxDbgBridge.Symbols;
 /// The line/type reader lives in Rxdk.Dwarf; this class does the live-frame work: frame-base + location
 /// evaluation against the current registers, then formats + expands values from kit memory.
 /// </summary>
-internal sealed class DwarfSymbols
+internal sealed partial class DwarfSymbols
 {
     private readonly DwarfInfo _info;
     private readonly nuint _moduleBase;   // kit runtime base of the module
@@ -200,7 +200,7 @@ internal sealed class DwarfSymbols
             uint va = (uint)(g.Location[1] | (g.Location[2] << 8) | (g.Location[3] << 16) | (g.Location[4] << 24));
             uint kit = (uint)ToKit(va);
             var type = g.TypeOffset != 0 ? _info.TypeOf(g.TypeOffset) : null;
-            bool expandable = _info.IsExpandable(type);
+            bool expandable = CanExpand(g.TypeOffset, kit, memory);
             string key = expandable ? AddrRef(kit, g.TypeOffset) : "";
             variables.Append(g.Name, Describe(g.TypeOffset, kit, memory, g.TypeName), expandable, key);
             any = true;
@@ -276,7 +276,7 @@ internal sealed class DwarfSymbols
         var type = v.TypeOffset != 0 ? _info.TypeOf(v.TypeOffset) : null;
         if (addr is uint a)
         {
-            expandable = _info.IsExpandable(type);
+            expandable = CanExpand(v.TypeOffset, a, memory);
             if (expandable) expandKey = AddrRef(a, v.TypeOffset);
             return Describe(v.TypeOffset, a, memory, v.TypeName);
         }
@@ -292,6 +292,21 @@ internal sealed class DwarfSymbols
     {
         var type = _info.TypeOf(typeOffset);
         if (type == null || variables.IsFull) return;
+
+        if (TryStdView(type, address, memory, 0) is { } view)
+        {
+            foreach (var element in view.Elements)
+            {
+                if (variables.IsFull) break;
+                if (element.Value != null)
+                {
+                    variables.Append(element.Name, element.Value);
+                    continue;
+                }
+                Emit(element.Name, element.Type, element.Address, memory, variables);
+            }
+            return;
+        }
 
         if (type.IsPointer)
         {
@@ -309,13 +324,7 @@ internal sealed class DwarfSymbols
             int elemSize = _info.SizeOf(type.ReferentOffset);
             if (elemSize <= 0) elemSize = 4;
             for (int i = 0; i < count && !variables.IsFull; i++)
-            {
-                uint elemAddr = address + (uint)(i * elemSize);
-                bool exp = _info.IsExpandable(_info.TypeOf(type.ReferentOffset));
-                variables.Append($"[{i}]",
-                    Describe(type.ReferentOffset, elemAddr, memory, _info.DisplayName(type.ReferentOffset)),
-                    exp, exp ? AddrRef(elemAddr, type.ReferentOffset) : "");
-            }
+                Emit($"[{i}]", type.ReferentOffset, address + (uint)(i * elemSize), memory, variables);
             return;
         }
 
@@ -330,14 +339,26 @@ internal sealed class DwarfSymbols
                 continue;
             }
             if (string.IsNullOrEmpty(m.Name)) continue;
-            bool exp = _info.IsExpandable(mt);
-            variables.Append(m.Name,
-                Describe(m.TypeOffset, memberAddr, memory, _info.DisplayName(m.TypeOffset)),
-                exp, exp ? AddrRef(memberAddr, m.TypeOffset) : "");
+            Emit(m.Name, m.TypeOffset, memberAddr, memory, variables);
         }
     }
 
-    private string Describe(ulong typeOffset, uint address, KitMemoryAccess memory, string fallbackName)
+    private void Emit(string name, ulong typeOffset, uint address, KitMemoryAccess memory, VariableJson variables)
+    {
+        bool expandable = CanExpand(typeOffset, address, memory);
+        variables.Append(name, Describe(typeOffset, address, memory, _info.DisplayName(typeOffset)),
+                         expandable, expandable ? AddrRef(address, typeOffset) : "");
+    }
+
+    // A decoded string has nothing under it, and an empty container nothing to open.
+    private bool CanExpand(ulong typeOffset, uint address, KitMemoryAccess memory)
+    {
+        var type = _info.TypeOf(typeOffset);
+        if (type == null) return false;
+        return TryStdView(type, address, memory, 0) is { } view ? view.HasElements : _info.IsExpandable(type);
+    }
+
+    private string Describe(ulong typeOffset, uint address, KitMemoryAccess memory, string fallbackName, int depth = 0)
     {
         var type = _info.TypeOf(typeOffset);
         if (type == null)
@@ -346,8 +367,25 @@ internal sealed class DwarfSymbols
         if (type.IsPointer)
         {
             var ptr = ReadDword(memory, address);
-            return ptr is null ? "<unreadable>" : $"0x{ptr.Value:x8}";
+            if (ptr is null) return "<unreadable>";
+            var shown = $"0x{ptr.Value:x8}";
+            if (ptr.Value == 0) return shown;
+            // A pointer to characters or to a string also shows the text.
+            int width = CharSize(type.ReferentOffset);
+            var text = width > 0 ? ReadText(memory, ptr.Value, width, MaxText, stopAtZero: true)
+                     : _info.TypeOf(type.ReferentOffset) is { } target && target.Name.StartsWith("basic_string<", StringComparison.Ordinal)
+                         ? TryStdView(target, ptr.Value, memory, depth + 1)?.Summary
+                         : null;
+            return text is null ? shown : $"{shown} {text}";
         }
+
+        if (type.IsArray && type.ArrayCount > 0 && CharSize(type.ReferentOffset) is var unit and > 0)
+        {
+            var text = ReadText(memory, address, unit, (uint)type.ArrayCount, stopAtZero: true);
+            if (text != null) return text;
+        }
+
+        if (TryStdView(type, address, memory, depth) is { } view) return view.Summary;
 
         if (type.IsArray || type.IsStruct)
         {

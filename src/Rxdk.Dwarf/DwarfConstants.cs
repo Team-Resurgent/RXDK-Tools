@@ -27,6 +27,7 @@ internal static class DW_TAG
     public const int lexical_block = 0x0b;
     public const int subrange_type = 0x21;
     public const int inheritance = 0x1c;
+    public const int template_type_parameter = 0x2f;
     public const int inlined_subroutine = 0x1d;
     public const int @namespace = 0x39;
 }
@@ -46,6 +47,7 @@ internal static class DW_AT
     public const int type = 0x49;
     public const int location = 0x02;
     public const int frame_base = 0x40;
+    public const int declaration = 0x3c;
     public const int external = 0x3f;
     public const int data_member_location = 0x38;
     public const int count = 0x37;

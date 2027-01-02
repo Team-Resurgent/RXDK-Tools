@@ -200,10 +200,19 @@ internal sealed partial class DebugBridgeSession
         return buffer[0];
     }
 
+    private byte[]? ReadBlock(nuint address, int length)
+    {
+        if (_debug is null)
+            return null;
+        var buffer = new byte[length];
+        return _debug.GetMemory(address, buffer) == length ? buffer : null;
+    }
+
     private KitMemoryAccess CreateKitMemory() => new()
     {
         ReadDword = ReadDword,
         ReadByte = ReadByte,
+        ReadBlock = ReadBlock,
     };
 
     private void OnModuleBaseSet()

@@ -40,6 +40,8 @@ public sealed class DwarfType
     public ulong ReferentOffset;
     public int ArrayCount;
     public readonly List<DwarfMember> Members = new();
+    /// <summary>Type arguments of a class template instance, in order.</summary>
+    public readonly List<ulong> TemplateArgs = new();
 
     public bool IsPointer => Tag == DW_TAG.pointer_type;
     public bool IsArray => Tag == DW_TAG.array_type;
