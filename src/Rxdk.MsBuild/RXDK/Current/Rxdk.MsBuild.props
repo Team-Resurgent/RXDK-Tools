@@ -16,6 +16,10 @@
         <RXDK Condition="'$(RXDK)' == ''">$(Registry:HKEY_LOCAL_MACHINE\SOFTWARE\TeamResurgent\RXDK@InstallPath)</RXDK>
         <RXDK Condition="'$(RXDK)' == ''">$(ProgramData)\RXDK</RXDK>
         <EnableStdModules>false</EnableStdModules>
+        <!-- Visual Studio's own up-to-date check does not see the headers clang read, so it could
+             report the project current without ever calling MSBuild. Always build; the targets and
+             RxdkCompile skip whatever is current. -->
+        <DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
         <!-- The MultiToolTask path (Rxdk.MsBuild.targets' ClCompile target, when this is true) is
              Microsoft's own multi-proc cl.exe orchestrator: even when pointed at RxdkCompile via
              TaskName, it independently adds the real MSVC/Windows SDK include dirs on top of

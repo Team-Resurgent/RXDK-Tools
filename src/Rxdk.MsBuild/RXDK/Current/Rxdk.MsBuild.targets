@@ -142,10 +142,11 @@
         <RxdkShaderAssemble Condition="'@(_RxdkPsh)' != ''" InputFile="%(_RxdkPsh.Identity)" OutputFile="%(_RxdkPsh._XsasmOut)" />
     </Target>
 
+    <!-- No Inputs/Outputs on purpose: MSBuild only knows the sources, so it would skip the whole
+         target when just a header changed. RxdkCompile decides per file, from the object's depfile
+         and recorded command line, and does nothing for a current object. -->
     <Target Name="ClCompile"
             Condition="'@(ClCompile)' != ''"
-            Inputs="@(ClCompile)"
-            Outputs="@(ClCompile->'%(ObjectFileName)');$(IntDir)eh_start.obj;$(IntDir)eh_end.obj"
             DependsOnTargets="SelectClCompile;RxdkBuildResources" >
 
         <PropertyGroup>
@@ -226,9 +227,11 @@ ___rxdk_eh_frame_end_requires_rxdk_tools_1_3_6:
 
         <WriteLinesToFile File="$(_EhStartFile)"
                           Overwrite="true"
+                          WriteOnlyWhenDifferent="true"
                           Lines="$(_EhStartSource)" />
         <WriteLinesToFile File="$(_EhEndFile)"
                           Overwrite="true"
+                          WriteOnlyWhenDifferent="true"
                           Lines="$(_EhEndSource)" />
 
         <RxdkCompile Sources="$(_EhStartFile)"

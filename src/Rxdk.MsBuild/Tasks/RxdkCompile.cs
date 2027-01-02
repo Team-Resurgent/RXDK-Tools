@@ -162,9 +162,6 @@ namespace Rxdk.MsBuild.Tasks
             if (root == null)
                 return false;
 
-            foreach (ITaskItem src in Sources)
-                Log.LogMessage(MessageImportance.High, Path.GetFileName(src.ItemSpec));
-
             var a = BuildArgs(root);
             var clang = ClangExe(root);
 
@@ -181,13 +178,17 @@ namespace Rxdk.MsBuild.Tasks
                     sources.Add(src.GetMetadata("FullPath"));
                 if (ObjFreshness.IsUpToDate(sources, obj, signature))
                 {
-                    Log.LogMessage(MessageImportance.Low, "  up to date");
+                    foreach (ITaskItem src in Sources)
+                        Log.LogMessage(MessageImportance.Low, "{0} is up to date", Path.GetFileName(src.ItemSpec));
                     return true;
                 }
                 // Drop the old record first: if this compile fails, the stale object must not
                 // look current to the next build.
                 File.Delete(ObjFreshness.CommandFile(obj));
             }
+
+            foreach (ITaskItem src in Sources)
+                Log.LogMessage(MessageImportance.High, Path.GetFileName(src.ItemSpec));
 
             var r = Run(clang, a, workingDir: null, useResponseFile: true);
             LogDiagnostics(r.Combined, new[] { clangMessageRegex });
