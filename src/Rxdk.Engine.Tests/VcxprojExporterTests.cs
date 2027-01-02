@@ -108,7 +108,7 @@ public sealed class VcxprojExporterTests
         foreach (var idg in doc.Root!.Elements(ns + "ItemDefinitionGroup"))
         {
             var cond = idg.Attribute("Condition")?.Value ?? "";
-            var matches = config is null ? cond == "" : cond.Contains($"=='{config}|Xbox'");
+            var matches = config is null ? cond == "" : cond.Contains($"=='{config}|Xbox.x86'");
             if (!matches) continue;
             var val = idg.Element(ns + itemType)?.Element(ns + metaName)?.Value;
             if (val != null) return val;

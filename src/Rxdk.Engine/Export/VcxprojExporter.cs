@@ -264,9 +264,9 @@ public static class VcxprojExporter
         sb.AppendLine("  <ItemGroup Label=\"ProjectConfigurations\">");
         foreach (var c in configNames)
         {
-            sb.AppendLine($"    <ProjectConfiguration Include=\"{Esc(c)}|Xbox\">");
+            sb.AppendLine($"    <ProjectConfiguration Include=\"{Esc(c)}|Xbox.x86\">");
             sb.AppendLine($"      <Configuration>{Esc(c)}</Configuration>");
-            sb.AppendLine("      <Platform>Xbox</Platform>");
+            sb.AppendLine("      <Platform>Xbox.x86</Platform>");
             sb.AppendLine("    </ProjectConfiguration>");
         }
         sb.AppendLine("  </ItemGroup>");
@@ -287,7 +287,7 @@ public static class VcxprojExporter
         foreach (var c in configNames)
         {
             var isDebug = c.IndexOf("debug", StringComparison.OrdinalIgnoreCase) >= 0;
-            sb.AppendLine($"  <PropertyGroup Condition=\"'$(Configuration)|$(Platform)'=='{Esc(c)}|Xbox'\" Label=\"Configuration\">");
+            sb.AppendLine($"  <PropertyGroup Condition=\"'$(Configuration)|$(Platform)'=='{Esc(c)}|Xbox.x86'\" Label=\"Configuration\">");
             sb.AppendLine($"    <UseDebugLibraries>{(isDebug ? "true" : "false")}</UseDebugLibraries>");
             sb.AppendLine("    <PlatformToolset>RXDK</PlatformToolset>");
             sb.AppendLine($"    <ConfigurationType>{configurationType}</ConfigurationType>");
@@ -384,7 +384,7 @@ public static class VcxprojExporter
             if (fields.Count == 0) return;
             sb.AppendLine(condition is null
                 ? "  <ItemDefinitionGroup>"
-                : $"  <ItemDefinitionGroup Condition=\"'$(Configuration)|$(Platform)'=='{Esc(condition)}|Xbox'\">");
+                : $"  <ItemDefinitionGroup Condition=\"'$(Configuration)|$(Platform)'=='{Esc(condition)}|Xbox.x86'\">");
             sb.AppendLine($"    <{itemType}>");
             foreach (var (k, v) in fields) sb.AppendLine($"      <{k}>{Esc(v)}</{k}>");
             sb.AppendLine($"    </{itemType}>");

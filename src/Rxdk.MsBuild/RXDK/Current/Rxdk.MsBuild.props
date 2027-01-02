@@ -225,4 +225,30 @@
     </ItemGroup>
 
     <Import Project="$(MSBuildThisFileDirectory)ImportAfter\*.props" Condition="Exists('$(MSBuildThisFileDirectory)ImportAfter')" />
+    <!-- Xbox.x86: IntelliSense in clang mode. Visual Studio picks it from the platform name together
+         with this identifier; the build does not read it. libc++ is built on clang's built-ins, which
+         the MSVC mode used for the Xbox platform does not have. -->
+    <PropertyGroup Condition="'$(Platform)' == 'Xbox.x86'">
+        <ToolsetISenseIdentifier>Clang.Windows</ToolsetISenseIdentifier>
+    </PropertyGroup>
+
+    <PropertyGroup Condition="'$(DesignTimeBuild)' == 'true' and '$(Platform)' == 'Xbox.x86'">
+        <!-- libc++ first, as for the real build. -->
+        <IncludePath>$(RXDK)\sdk\include\c++\v1;$(RXDK)\sdk\intellisense;$(RXDK)\sdk\include</IncludePath>
+        <!-- Keeps the MSVC and Windows SDK folders out of the search; empty would be refilled. -->
+        <ExternalIncludePath>$(RXDK)\sdk\include\c++\v1</ExternalIncludePath>
+    </PropertyGroup>
+
+    <ItemDefinitionGroup Condition="'$(DesignTimeBuild)' == 'true' and '$(Platform)' == 'Xbox.x86'">
+        <ClCompile>
+            <ClangClMode>true</ClangClMode>
+            <MSCVersion>Default</MSCVersion>
+            <LanguageStandard>stdcpplatest</LanguageStandard>
+            <LanguageStandard_C>stdc17</LanguageStandard_C>
+            <!-- As the compile line has them. -->
+            <UndefinePreprocessorDefinitions>_WIN32;__MINGW32__;%(UndefinePreprocessorDefinitions)</UndefinePreprocessorDefinitions>
+            <PreprocessorDefinitions>_XBOX;XBOX;_LIBCPP_ENABLE_CXX17_REMOVED_AUTO_PTR;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+        </ClCompile>
+    </ItemDefinitionGroup>
+
 </Project>

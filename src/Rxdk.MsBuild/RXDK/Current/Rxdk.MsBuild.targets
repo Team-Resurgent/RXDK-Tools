@@ -1,5 +1,7 @@
 ﻿<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
     <UsingTask TaskName="Rxdk.MsBuild.Tasks.RxdkCompile" AssemblyFile="$(MSBuildThisFileDirectory)Rxdk.MsBuild.dll"/>
+    <UsingTask TaskName="Rxdk.MsBuild.Tasks.RxdkCompileAll" AssemblyFile="$(MSBuildThisFileDirectory)Rxdk.MsBuild.dll"/>
+    <UsingTask TaskName="Rxdk.MsBuild.Tasks.RxdkWriteManifest" AssemblyFile="$(MSBuildThisFileDirectory)Rxdk.MsBuild.dll"/>
     <UsingTask TaskName="Rxdk.MsBuild.Tasks.RxdkLink" AssemblyFile="$(MSBuildThisFileDirectory)Rxdk.MsBuild.dll"/>
     <UsingTask TaskName="Rxdk.MsBuild.Tasks.RxdkLib" AssemblyFile="$(MSBuildThisFileDirectory)Rxdk.MsBuild.dll"/>
     <UsingTask TaskName="Rxdk.MsBuild.Tasks.ImageBld" AssemblyFile="$(MSBuildThisFileDirectory)Rxdk.MsBuild.dll"/>
@@ -243,65 +245,24 @@ ___rxdk_eh_frame_end_requires_rxdk_tools_1_3_6:
                     CompileAs="CompileAsAsm"
                     ForcedIncludeFiles="" />
 
-        <RxdkCompile Condition="'%(ClCompile.PrecompiledHeader)' == 'Create' and '$(UseMultiToolTask)' != 'true'"
-                    Sources="@(ClCompile)"
-                    
-                    Optimization="%(ClCompile.Optimization)"
-                    DebugInfo="%(ClCompile.DebugInfo)"
-                    AdditionalIncludeDirectories="%(ClCompile.AdditionalIncludeDirectories)"
-                    ObjectFileName="%(ClCompile.ObjectFileName)"
-                    WarningLevel="%(ClCompile.WarningLevel)"
-                    TreatWarningAsError="%(ClCompile.TreatWarningAsError)"
-                    Verbose="%(ClCompile.Verbose)"
-                    TrackerLogDirectory="%(ClCompile.TrackerLogDirectory)"
-                    OmitFramePointers="%(ClCompile.OmitFramePointers)"
-                    FunctionLevelLinking="%(ClCompile.FunctionLevelLinking)"
-                    DataLevelLinking="%(ClCompile.DataLevelLinking)"
-                    RuntimeTypeInfo="%(ClCompile.RuntimeTypeInfo)"
-                    Builtins="%(ClCompile.Builtins)"
-                    ExceptionHandling="%(ClCompile.ExceptionHandling)"
-                    CLanguageStandard="%(ClCompile.CLanguageStandard)"
-                    CppLanguageStandard="%(ClCompile.CppLanguageStandard)"
-                    PreprocessorDefinitions="%(ClCompile.PreprocessorDefinitions)"
-                    UndefinePreprocessorDefinitions="%(ClCompile.UndefinePreprocessorDefinitions)"
-                    UndefineAllPreprocessorDefinitions="%(ClCompile.UndefineAllPreprocessorDefinitions)"
-                    PrecompiledHeader="%(ClCompile.PrecompiledHeader)"
-                    PrecompiledHeaderFile="%(ClCompile.PrecompiledHeaderFile)"
-                    PrecompiledHeaderOutputFileDirectory="%(ClCompile.PrecompiledHeaderOutputFileDirectory)"
-                    PrecompiledHeaderCompileAs="%(ClCompile.PrecompiledHeaderCompileAs)"
-                    CompileAs="%(ClCompile.CompileAs)"
-                    ForcedIncludeFiles="%(ClCompile.ForcedIncludeFiles)"
-                    AdditionalOptions="%(ClCompile.AdditionalOptions)" />
+        <!-- RxdkCompileAll runs several clang processes at once: $(RxdkMaxCompileJobs), else the
+             IDE's "maximum concurrent C++ compilations", else one per logical processor. The
+             precompiled-header sources, if a project has any, are still compiled first. -->
+        <PropertyGroup>
+            <RxdkMaxCompileJobs Condition="'$(RxdkMaxCompileJobs)' == ''">$(CL_MPCount)</RxdkMaxCompileJobs>
+            <RxdkMaxCompileJobs Condition="'$(RxdkMaxCompileJobs)' == ''">0</RxdkMaxCompileJobs>
+        </PropertyGroup>
+        <ItemGroup Condition="'$(UseMultiToolTask)' != 'true'">
+            <_RxdkPchSource Include="@(ClCompile)" Condition="'%(ClCompile.PrecompiledHeader)' == 'Create'" />
+            <_RxdkSource Include="@(ClCompile)" Condition="'%(ClCompile.ExcludedFromBuild)' != 'true' and '%(ClCompile.PrecompiledHeader)' != 'Create'" />
+        </ItemGroup>
 
-        <RxdkCompile Condition="'%(ClCompile.ExcludedFromBuild)' != 'true' and '%(ClCompile.PrecompiledHeader)' != 'Create' and '$(UseMultiToolTask)' != 'true'"
-                    Sources="@(ClCompile)"
-                    
-                    Optimization="%(ClCompile.Optimization)"
-                    DebugInfo="%(ClCompile.DebugInfo)"
-                    AdditionalIncludeDirectories="%(ClCompile.AdditionalIncludeDirectories)"
-                    ObjectFileName="%(ClCompile.ObjectFileName)"
-                    WarningLevel="%(ClCompile.WarningLevel)"
-                    TreatWarningAsError="%(ClCompile.TreatWarningAsError)"
-                    Verbose="%(ClCompile.Verbose)"
-                    TrackerLogDirectory="%(ClCompile.TrackerLogDirectory)"
-                    OmitFramePointers="%(ClCompile.OmitFramePointers)"
-                    FunctionLevelLinking="%(ClCompile.FunctionLevelLinking)"
-                    DataLevelLinking="%(ClCompile.DataLevelLinking)"
-                    RuntimeTypeInfo="%(ClCompile.RuntimeTypeInfo)"
-                    Builtins="%(ClCompile.Builtins)"
-                    ExceptionHandling="%(ClCompile.ExceptionHandling)"
-                    CLanguageStandard="%(ClCompile.CLanguageStandard)"
-                    CppLanguageStandard="%(ClCompile.CppLanguageStandard)"
-                    PreprocessorDefinitions="%(ClCompile.PreprocessorDefinitions)"
-                    UndefinePreprocessorDefinitions="%(ClCompile.UndefinePreprocessorDefinitions)"
-                    UndefineAllPreprocessorDefinitions="%(ClCompile.UndefineAllPreprocessorDefinitions)"
-                    PrecompiledHeader="%(ClCompile.PrecompiledHeader)"
-                    PrecompiledHeaderFile="%(ClCompile.PrecompiledHeaderFile)"
-                    PrecompiledHeaderOutputFileDirectory="%(ClCompile.PrecompiledHeaderOutputFileDirectory)"
-                    PrecompiledHeaderCompileAs="%(ClCompile.PrecompiledHeaderCompileAs)"
-                    CompileAs="%(ClCompile.CompileAs)"
-                    ForcedIncludeFiles="%(ClCompile.ForcedIncludeFiles)"
-                    AdditionalOptions="%(ClCompile.AdditionalOptions)" />
+        <RxdkCompileAll Condition="'@(_RxdkPchSource)' != ''"
+                        Sources="@(_RxdkPchSource)"
+                        MaxJobs="$(RxdkMaxCompileJobs)" />
+        <RxdkCompileAll Condition="'@(_RxdkSource)' != ''"
+                        Sources="@(_RxdkSource)"
+                        MaxJobs="$(RxdkMaxCompileJobs)" />
         
         <WriteLinesToFile Overwrite="true" Condition="'@(ProjectReferenceToLink->HasMetadata(TimestampSurrogate))' != ''" Encoding="Unicode" File="$(TLogLocation)\ClCompile.read.1.tlog" Lines="@(ClCompile->'^%(Fullpath)','|');@(ProjectReferenceToLink->'%(TimestampSurrogate)'->Distinct())" />
 
@@ -558,6 +519,105 @@ ___rxdk_eh_frame_end_requires_rxdk_tools_1_3_6:
         </BuildDependsOn>
     </PropertyGroup>
     
+    <!-- *******************************************************************************************
+        rxdk.project.json
+       ******************************************************************************************* -->
+
+    <!-- One configuration's evaluated settings, as the metadata of a single item. -->
+    <Target Name="_RxdkCollectConfig" Returns="@(_RxdkManifestConfig)">
+        <ItemGroup>
+            <!-- Linking creates the Link item only after compiling; this one just reads the project's
+                 Linker settings. -->
+            <_RxdkManifestOwnLink Include="@(Link)" />
+            <Link Remove="@(Link)" />
+            <Link Include="$(MSBuildProjectName)" />
+        </ItemGroup>
+        <PropertyGroup>
+            <_RxdkMIncludes>@(ClCompile->'%(RxdkAdditionalIncludeDirectories)'->Distinct())</_RxdkMIncludes>
+            <_RxdkMDefines>@(ClCompile->'%(PreprocessorDefinitions)'->Distinct())</_RxdkMDefines>
+            <_RxdkMFlags>@(ClCompile->'%(AdditionalOptions)'->Distinct())</_RxdkMFlags>
+            <_RxdkMStandard>@(ClCompile->'%(CppLanguageStandard)'->Distinct())</_RxdkMStandard>
+            <_RxdkMExceptions>@(ClCompile->'%(ExceptionHandling)'->Distinct())</_RxdkMExceptions>
+            <_RxdkMBuiltins>@(ClCompile->'%(Builtins)'->Distinct())</_RxdkMBuiltins>
+        </PropertyGroup>
+        <ItemGroup>
+            <_RxdkManifestConfig Include="$(Configuration)">
+                <ConfigurationType>$(ConfigurationType)</ConfigurationType>
+                <UseDebugLibraries>$(UseDebugLibraries)</UseDebugLibraries>
+                <Sources>@(ClCompile)</Sources>
+                <Resources>@(RxdkResource)</Resources>
+                <LibraryDependencies>@(Link->'%(LibraryDependencies)')</LibraryDependencies>
+                <LinkOptions>@(Link->'%(AdditionalOptions)')</LinkOptions>
+                <LibraryPaths>@(Link->'%(AdditionalLibraryDirectories)')</LibraryPaths>
+                <AdditionalLibraries>@(Link->'%(AdditionalDependencies)')</AdditionalLibraries>
+                <PublicIncludePaths>$(PublicIncludePaths)</PublicIncludePaths>
+                <IncludePaths>$(_RxdkMIncludes)</IncludePaths>
+                <Defines>$(_RxdkMDefines)</Defines>
+                <CompileFlags>$(_RxdkMFlags)</CompileFlags>
+                <CppStandard>$(_RxdkMStandard)</CppStandard>
+                <Exceptions>$(_RxdkMExceptions)</Exceptions>
+                <Builtins>$(_RxdkMBuiltins)</Builtins>
+                <ProjectReferences>@(ProjectReference->'%(RelativeDir)')</ProjectReferences>
+                <DeployPaths>@(IsoCopyDir)</DeployPaths>
+                <Embed>@(RxdkEmbed->'%(Identity)|%(Name)')</Embed>
+                <CreateIso>$(RxdkCreateIso)</CreateIso>
+                <ForceCopy>$(RxdkForceCopy)</ForceCopy>
+                <StackSize>@(ImageBld->'%(StackSize)')</StackSize>
+                <ImageDebug>@(ImageBld->'%(Debug)')</ImageDebug>
+                <NoLogo>@(ImageBld->'%(NoLogo)')</NoLogo>
+                <NoLibWarn>@(ImageBld->'%(NoLibWarn)')</NoLibWarn>
+                <LimitMemory>@(ImageBld->'%(LimitMemory)')</LimitMemory>
+                <DontModifyHardDisk>@(ImageBld->'%(DontModifyHardDisk)')</DontModifyHardDisk>
+                <DontMountUtilityDrive>@(ImageBld->'%(DontMountUtilityDrive)')</DontMountUtilityDrive>
+                <FormatUtilityDrive>@(ImageBld->'%(FormatUtilityDrive)')</FormatUtilityDrive>
+                <UtilityDriveClusterSize>@(ImageBld->'%(UtilityDriveClusterSize)')</UtilityDriveClusterSize>
+                <NoPreload>@(ImageBld->'%(NoPreload)')</NoPreload>
+                <TestId>@(ImageBld->'%(TestId)')</TestId>
+                <TestAltId>@(ImageBld->'%(TestAltId)')</TestAltId>
+                <TestRegion>@(ImageBld->'%(TestRegion)')</TestRegion>
+                <TestRatings>@(ImageBld->'%(TestRatings)')</TestRatings>
+                <TestMediaTypes>@(ImageBld->'%(TestMediaTypes)')</TestMediaTypes>
+                <TestLanKey>@(ImageBld->'%(TestLanKey)')</TestLanKey>
+                <TestSignKey>@(ImageBld->'%(TestSignKey)')</TestSignKey>
+                <TestName>@(ImageBld->'%(TestName)')</TestName>
+                <TestVersion>@(ImageBld->'%(TestVersion)')</TestVersion>
+                <TitleInfo>@(ImageBld->'%(TitleInfo)')</TitleInfo>
+                <TitleImage>@(ImageBld->'%(TitleImage)')</TitleImage>
+                <DefaultSaveImage>@(ImageBld->'%(DefaultSaveImage)')</DefaultSaveImage>
+            </_RxdkManifestConfig>
+            <Link Remove="@(Link)" />
+            <Link Include="@(_RxdkManifestOwnLink)" />
+        </ItemGroup>
+    </Target>
+
+    <!-- The project's rxdk.project.json (VS Code, Rxdk.Cli), covering every configuration of the
+         current platform. Run on request: msbuild /t:RxdkGenerateProjectJson -->
+    <Target Name="RxdkGenerateProjectJson">
+        <MSBuild Projects="$(MSBuildProjectFullPath)"
+                 Condition="'%(ProjectConfiguration.Platform)' == '$(Platform)'"
+                 Properties="Configuration=%(ProjectConfiguration.Configuration);Platform=%(ProjectConfiguration.Platform)"
+                 Targets="_RxdkCollectConfig">
+            <Output TaskParameter="TargetOutputs" ItemName="_RxdkAllManifestConfigs" />
+        </MSBuild>
+        <RxdkWriteManifest OutputFile="$(MSBuildProjectDirectory)\rxdk.project.json"
+                           Name="$(MSBuildProjectName)"
+                           ProjectDirectory="$(MSBuildProjectDirectory)"
+                           DefaultConfiguration="Release"
+                           Configs="@(_RxdkAllManifestConfigs)" />
+    </Target>
+
+    <!-- A manifest of the current configuration alone, written to $(RxdkManifestFile). -->
+    <Target Name="RxdkGenerateManifest" DependsOnTargets="_RxdkCollectConfig">
+        <PropertyGroup>
+            <RxdkManifestFile Condition="'$(RxdkManifestFile)' == ''">$(MSBuildProjectDirectory)\out\rxdk.$(Configuration).json</RxdkManifestFile>
+        </PropertyGroup>
+        <RxdkWriteManifest OutputFile="$(RxdkManifestFile)"
+                           Name="$(MSBuildProjectName)"
+                           ProjectDirectory="$(MSBuildProjectDirectory)"
+                           SingleConfiguration="true"
+                           Configs="@(_RxdkManifestConfig)" />
+    </Target>
+
     <!-- Designtime definitions -->
     <!-- Property pages -->
     <ItemGroup>

@@ -256,13 +256,13 @@ public static class Vcproj2003Importer
         sb.AppendLine("EndProject");
         sb.AppendLine("Global");
         sb.AppendLine("\tGlobalSection(SolutionConfigurationPlatforms) = preSolution");
-        foreach (var c in configs) sb.AppendLine($"\t\t{c}|Xbox = {c}|Xbox");
+        foreach (var c in configs) sb.AppendLine($"\t\t{c}|Xbox.x86 = {c}|Xbox.x86");
         sb.AppendLine("\tEndGlobalSection");
         sb.AppendLine("\tGlobalSection(ProjectConfigurationPlatforms) = postSolution");
         foreach (var c in configs)
         {
-            sb.AppendLine($"\t\t{result.ProjectGuid}.{c}|Xbox.ActiveCfg = {c}|Xbox");
-            sb.AppendLine($"\t\t{result.ProjectGuid}.{c}|Xbox.Build.0 = {c}|Xbox");
+            sb.AppendLine($"\t\t{result.ProjectGuid}.{c}|Xbox.x86.ActiveCfg = {c}|Xbox.x86");
+            sb.AppendLine($"\t\t{result.ProjectGuid}.{c}|Xbox.x86.Build.0 = {c}|Xbox.x86");
         }
         sb.AppendLine("\tEndGlobalSection");
         sb.AppendLine("\tGlobalSection(SolutionProperties) = preSolution");

@@ -194,7 +194,7 @@ public static class SolutionImporter
 
         sb.AppendLine("Global");
         sb.AppendLine("\tGlobalSection(SolutionConfigurationPlatforms) = preSolution");
-        foreach (var c in solutionConfigs) sb.AppendLine($"\t\t{c}|Xbox = {c}|Xbox");
+        foreach (var c in solutionConfigs) sb.AppendLine($"\t\t{c}|Xbox.x86 = {c}|Xbox.x86");
         sb.AppendLine("\tEndGlobalSection");
 
         sb.AppendLine("\tGlobalSection(ProjectConfigurationPlatforms) = postSolution");
@@ -205,8 +205,8 @@ public static class SolutionImporter
             foreach (var sc in solutionConfigs)
             {
                 var mapped = MapProjectConfig(cfgs, sc);
-                sb.AppendLine($"\t\t{guid}.{sc}|Xbox.ActiveCfg = {mapped}|Xbox");
-                sb.AppendLine($"\t\t{guid}.{sc}|Xbox.Build.0 = {mapped}|Xbox");
+                sb.AppendLine($"\t\t{guid}.{sc}|Xbox.x86.ActiveCfg = {mapped}|Xbox.x86");
+                sb.AppendLine($"\t\t{guid}.{sc}|Xbox.x86.Build.0 = {mapped}|Xbox.x86");
             }
         }
         sb.AppendLine("\tEndGlobalSection");

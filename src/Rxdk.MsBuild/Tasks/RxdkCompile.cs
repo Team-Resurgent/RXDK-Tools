@@ -153,6 +153,9 @@ namespace Rxdk.MsBuild.Tasks
             "^\\s*(?<FILENAME>(?:[A-Za-z]:)?[^:]*):(?:(?<LINE>\\d+):(?:(?<COLUMN>\\d+):)?)?\\s*(?<CATEGORY>fatal error|error|warning|note):(?<TEXT>.*)",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+        // Several compiles run at once (RxdkCompileAll); one file's diagnostics stay together.
+        private static readonly object DiagnosticsLock = new object();
+
         public override bool Execute()
         {
             if (Sources == null || Sources.Length == 0)
@@ -191,7 +194,8 @@ namespace Rxdk.MsBuild.Tasks
                 Log.LogMessage(MessageImportance.High, Path.GetFileName(src.ItemSpec));
 
             var r = Run(clang, a, workingDir: null, useResponseFile: true);
-            LogDiagnostics(r.Combined, new[] { clangMessageRegex });
+            lock (DiagnosticsLock)
+                LogDiagnostics(r.Combined, new[] { clangMessageRegex });
             if (r.ExitCode != 0 && !Log.HasLoggedErrors)
                 Log.LogError("clang (compile) failed with exit code {0}", r.ExitCode);
             var ok = !Log.HasLoggedErrors && r.ExitCode == 0;

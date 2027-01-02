@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Xbox.x86 is the Xbox platform under a name Visual Studio recognises: IntelliSense only reads
+     code as clang does when the platform name carries an architecture. Everything else is the Xbox
+     platform. -->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+    <Import Project="$(MSBuildThisFileDirectory)..\..\..\Xbox\PlatformToolsets\RXDK\Toolset.targets" />
+</Project>
