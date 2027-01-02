@@ -164,7 +164,7 @@
                  build/sdk/sdk.json. The LLVM builtins archive linked today
                  defines none of these symbols. A project that links it wraps it in a linker
                  whole-archive/no-whole-archive pair via its own AdditionalOptions (appending to, not
-                 replacing, %(Link.AdditionalOptions) so this file's own -rtlib flag survives): a plain
+                 replacing, %(Link.AdditionalOptions)): a plain
                  -lNAME only pulls referenced objects. See any TemplateSrc project that links libcompat
                  for the exact syntax. Every RXDK-Samples manifest lists libcompat[d].lib in
                  "libraries", carried over from the engine's XdkLink.IsWholeArchiveLib opt-in. -->
@@ -172,8 +172,7 @@
                  as the XDK's OPT:REF; lld's MinGW default keeps it all. -->
             <GcSections Condition="'$(UseDebugLibraries)' != 'true'">true</GcSections>
             <GcSections Condition="'$(UseDebugLibraries)' == 'true'">false</GcSections>
-            <AdditionalOptions>-rtlib=compiler-rt</AdditionalOptions>
-            <AdditionalOptions Condition="'$(ConfigurationType)' == 'DynamicLibrary'">-rtlib=compiler-rt -shared -Wl,--dynamicbase -Wl,--kill-at</AdditionalOptions>
+            <AdditionalOptions Condition="'$(ConfigurationType)' == 'DynamicLibrary'">-shared -Wl,--dynamicbase -Wl,--kill-at</AdditionalOptions>
         </Link>
 
         <ImageBld>
